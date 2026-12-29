@@ -1,13 +1,13 @@
 # 脑控狗 (Mind Control Dog) — Minecraft 26.4.1 Fabric Mod
 
 > **作者 (Authors)**：**ZER0.**（[@jydgezero](https://github.com/jydgezero)）& **Wldmts1**（[@Wldmts1](https://github.com/Wldmts1)）  
-> **最新版本**：[`v2.0.3+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.3%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
+> **最新版本**：[`v2.0.91+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.91%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
 
 为 Minecraft **26.4.1 (Fabric)** 打造的模组，所有内容均收纳在创造模式物品栏的独立分类 **“脑控狗”** 中，方便一键查找与测试。
 
 ## 一键下载
 
-- **[下载最新版 mind-control-dog-2.0.3+26.4.1.jar](./releases/mind-control-dog-2.0.3%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
+- **[下载最新版 mind-control-dog-2.0.91+26.4.1.jar](./releases/mind-control-dog-2.0.91%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
 
 ## 模组内容
 
@@ -54,9 +54,15 @@
 - **郭嘉宁**：20 血、5 攻，主动攻击谈战、张宸宇、杨宇杰，死亡掉落后缀为 **“高考加油”** 的 **高考试卷**；拥有白天学习增加 `学习进度`、夜晚看黄色画面增加 `学习效率`、谈战夜间 30 格内脑控黑屏变红降效率、进度达 `3.1` 触发 **高考成功通过**（5 倍血攻 + 爱心粒子）以及 3 天未达 `3.0` 触发 **高考失利**（变蓝 + 虚弱 II）等完整机制。
 - **功能方块与结构**：新增 3D 建模 **4060低配台式主机**、多态 **显示器**、可右键查看郭嘉宁学习进度的 **高考试卷**，以及自然生成于平原群系的 **郭嘉宁的小屋** 结构与快捷放置物品 **郭嘉宁小屋**。
 
+### 11. 蚁人、蚁人头盔与霸道
+
+- 蚁人（`mindcontroldog:ant_man`）与亡灵互相攻击，生命值降至 10 点或以下时会缩小逃跑。击杀后掉落蚁人头盔（`mindcontroldog:ant_helmet`）。
+- 戴上头盔后按 **G** 放大、**H** 缩小、**J** 复原。五档站立高度为 0.25、0.75、1.8、12 和 18 格。戴着头盔也可以用 `/ant_size tiny` 直接变为超小体型。
+- 超小体型下右键灭建国即可进入它独有的「霸道」。身后是返程门，前方约 200 格是血肉核心。摧毁全部血肉会击杀对应的灭建国，并将玩家送回各自的进入地点。
+
 ## 安装与构建
 - **环境要求**：Minecraft `26.4.1`、Fabric Loader `>=0.20.1`、Fabric API `0.170.1+26.4.1`、Java `25`。
-- 将 [`releases/mind-control-dog-2.0.3+26.4.1.jar`](./releases/mind-control-dog-2.0.3%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
+- 将 [`releases/mind-control-dog-2.0.91+26.4.1.jar`](./releases/mind-control-dog-2.0.91%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
 - 本地构建：
   ```bash
   ./gradlew build
