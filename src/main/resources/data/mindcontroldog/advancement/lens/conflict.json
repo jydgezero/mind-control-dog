@@ -1,0 +1,25 @@
+{
+  "parent": "mindcontroldog:lens/found",
+  "display": {
+    "icon": {
+      "id": "mindcontroldog:lens"
+    },
+    "title": {
+      "translate": "lens.mindcontroldog.conflict"
+    },
+    "description": {
+      "translate": "lens.mindcontroldog.zero"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "lens": {
+      "trigger": "minecraft:effects_changed",
+      "conditions": {
+        "effects": {
+          "mindcontroldog:conflict": {}
+        }
+      }
+    }
+  }
+}

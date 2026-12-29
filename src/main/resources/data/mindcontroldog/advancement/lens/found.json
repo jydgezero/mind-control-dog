@@ -1,0 +1,27 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": {
+      "id": "mindcontroldog:lens"
+    },
+    "title": {
+      "translate": "lens.mindcontroldog.found"
+    },
+    "description": {
+      "translate": "lens.mindcontroldog.get"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "lens": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "mindcontroldog:lens"
+          }
+        ]
+      }
+    }
+  }
+}

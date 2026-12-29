@@ -118,6 +118,7 @@ public final class Bistro implements ModInitializer {
 		}
 	});
 
+	public static final Item LENS = item("lens", new LensItem(props("lens").stacksTo(1).rarity(Rarity.EPIC)));
 	public static final Item ALARM = item("alarm", new Item(props("alarm").stacksTo(1).rarity(Rarity.RARE)) {
 		@Override
 		public InteractionResult use(Level level, Player player, InteractionHand hand) {
@@ -261,6 +262,7 @@ public final class Bistro implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		LensItem.register();
 		actors.forEach((id, type) -> {
 			String eggId = id + "_spawn_egg";
 			item(eggId, new SpawnEggItem(props(eggId).spawns(type).dispensed(DispenseBehaviorIds.SPAWN_EGG)));
@@ -291,6 +293,7 @@ public final class Bistro implements ModInitializer {
 		);
 		ServerTickEvents.END_LEVEL_TICK.register(level -> {
 			Dining.tick(level);
+			LensItem.tick(level);
 			Trail.get(level).tick(level);
 		});
 	}

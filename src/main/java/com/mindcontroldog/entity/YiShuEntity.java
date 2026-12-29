@@ -377,6 +377,11 @@ public class YiShuEntity extends PathfinderMob {
 		if (newlyStolen.isEmpty()) {
 			return false;
 		}
+		if (newlyStolen.stream().anyMatch(stack -> stack.is(com.mindcontroldog.bistro.Bistro.LENS))) {
+			player.sendSystemMessage(Component.translatable("lens.mindcontroldog.mouse"));
+			this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+				net.minecraft.world.effect.MobEffects.SPEED, 67 * 20));
+		}
 
 		player.inventoryMenu.broadcastChanges();
 		this.hasStolen = true;

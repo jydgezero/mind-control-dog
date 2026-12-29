@@ -1,1 +1,1 @@
-{"required": true, "package": "com.mindcontroldog.bistro.mixin", "compatibilityLevel": "JAVA_25", "mixins": ["FrostMixin"], "injectors": {"defaultRequire": 1}}
+{"required": true, "package": "com.mindcontroldog.bistro.mixin", "compatibilityLevel": "JAVA_25", "mixins": ["FrostMixin", "LensCriticalMixin"], "injectors": {"defaultRequire": 1}}
