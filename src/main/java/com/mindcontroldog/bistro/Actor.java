@@ -8,6 +8,8 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
@@ -19,12 +21,14 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -48,11 +52,18 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 
 public class Actor extends PathfinderMob {
+	public static final int PEARL_COOLDOWN_TICKS = 30 * 20;      // 30s Skill 1 cooldown ("流小珍珠")
+	public static final int PHOTO_COOLDOWN_TICKS = 120 * 20;     // 120s Skill 2 cooldown ("欣赏女装照")
+	public static final int PHOTO_HOLD_DURATION_TICKS = 7 * 20;  // 7s forced sit & photo display
+	public static final double PHOTO_GRAB_RADIUS = 3.0D;
+
 	private static final EntityDataAccessor<Boolean> SEATED =
 		SynchedEntityData.defineId(Actor.class, EntityDataSerializers.BOOLEAN);
 	private static final Set<EntityType<?>> FOOD = Set.of(
@@ -80,6 +91,10 @@ public class Actor extends PathfinderMob {
 	private ServerBossEvent bar;
 	private Player patron;
 	private int lastPatronAttackTick = -1;
+	private int pearlCooldown;
+	private int photoCooldown;
+	private int photoHoldTicks;
+	private UUID photoVictim;
 
 	public Actor(EntityType<? extends Actor> type, Level level) {
 		super(type, level);
@@ -121,6 +136,9 @@ public class Actor extends PathfinderMob {
 		}
 		if (this.getType() == Bistro.GUARD) {
 			this.equip(EquipmentSlot.MAINHAND, Bistro.BATON);
+		}
+		if (this.getType() == Bistro.BOSS) {
+			this.equip(EquipmentSlot.MAINHAND, Bistro.NORTHEAST_STAFF);
 		}
 	}
 
@@ -182,7 +200,12 @@ public class Actor extends PathfinderMob {
 
 	@Override
 	public boolean isPushable() {
-		return !this.seated() && super.isPushable();
+		return !this.seated() && this.photoHoldTicks <= 0 && super.isPushable();
+	}
+
+	@Override
+	protected boolean isImmobile() {
+		return this.photoHoldTicks > 0 || super.isImmobile();
 	}
 
 	@Override
@@ -429,7 +452,152 @@ public class Actor extends PathfinderMob {
 		if (this.tickCount % 5 == 0 || this.tickCount == 1) {
 			this.seek(level);
 		}
+		if (this.getType() == Bistro.BOSS) {
+			this.tickMingMaoSkills(level);
+		}
 		this.gear();
+	}
+
+	private void tickMingMaoSkills(ServerLevel level) {
+		if (this.pearlCooldown > 0) {
+			this.pearlCooldown--;
+		}
+		if (this.photoCooldown > 0) {
+			this.photoCooldown--;
+		}
+
+		// During Skill 2 ("欣赏女装照"), Ming Mao is immobilized for the full 7 seconds.
+		if (this.photoHoldTicks > 0) {
+			this.photoHoldTicks--;
+			this.getNavigation().stop();
+			this.setDeltaMovement(0.0D, Math.min(0.0D, this.getDeltaMovement().y), 0.0D);
+			ServerPlayer victim = this.photoVictim != null
+				? level.getServer().getPlayerList().getPlayer(this.photoVictim)
+				: null;
+			if (victim == null || !victim.isAlive() || victim.level() != level) {
+				this.photoHoldTicks = 0;
+				this.photoVictim = null;
+			} else {
+				this.getLookControl().setLookAt(victim, 180.0F, 90.0F);
+				if (this.photoHoldTicks % 5 == 0) {
+					level.sendParticles(
+						ParticleTypes.HEART,
+						this.getX(),
+						this.getY() + 2.2D,
+						this.getZ(),
+						2,
+						0.35D,
+						0.25D,
+						0.35D,
+						0.02D
+					);
+				}
+			}
+			return;
+		}
+
+		LivingEntity target = this.getTarget();
+		if (target == null || !target.isAlive() || !this.canAttack(target)) {
+			return;
+		}
+
+		// Skill 2: "欣赏女装照" — when off cooldown, accelerate & sprint toward player;
+		// within 3 blocks, force-grab player sitting on the ground for 7s + 5 debuffs + photo overlay!
+		if (this.photoCooldown <= 0 && target instanceof ServerPlayer player && !player.isSpectator()) {
+			double distSq = this.distanceToSqr(player);
+			if (distSq <= PHOTO_GRAB_RADIUS * PHOTO_GRAB_RADIUS) {
+				this.triggerPhotoSkill(level, player);
+				return;
+			}
+			if (distSq <= 42.0D * 42.0D) {
+				// Accelerate toward the player!
+				this.addEffect(new MobEffectInstance(MobEffects.SPEED, 20, 2, false, false));
+				if (this.tickCount % 4 == 0 || this.getNavigation().isDone()) {
+					this.getNavigation().moveTo(player, 1.55D);
+				}
+				if (this.tickCount % 3 == 0) {
+					level.sendParticles(
+						ParticleTypes.SNOWFLAKE,
+						this.getX(),
+						this.getY() + 0.6D,
+						this.getZ(),
+						3,
+						0.3D,
+						0.3D,
+						0.3D,
+						0.03D
+					);
+				}
+			}
+		}
+
+		// Skill 1: "流小珍珠" — 30s cooldown, swirl water particles, rise 8 floating water orbs,
+		// pause 1s, then launch at Ghast-fireball speed for 6 damage + 2s Freezing!
+		if (this.pearlCooldown <= 0 && this.distanceToSqr(target) <= 32.0D * 32.0D) {
+			this.pearlCooldown = PEARL_COOLDOWN_TICKS;
+			this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+			for (ServerPlayer viewer : level.players()) {
+				if (this.distanceToSqr(viewer) <= 48.0D * 48.0D) {
+					viewer.sendSystemMessage(
+						Component.literal("<茗猫> 流小珍珠！").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+					);
+				}
+			}
+			WaterPearlEntity.castPearlBarrage(level, this, target, false);
+		}
+	}
+
+	private void triggerPhotoSkill(ServerLevel level, ServerPlayer player) {
+		this.photoCooldown = PHOTO_COOLDOWN_TICKS;
+		this.photoHoldTicks = PHOTO_HOLD_DURATION_TICKS;
+		this.photoVictim = player.getUUID();
+		this.removeEffect(MobEffects.SPEED);
+		this.getNavigation().stop();
+		this.setDeltaMovement(0.0D, Math.min(0.0D, this.getDeltaMovement().y), 0.0D);
+
+		// Compute ground sitting spot right in front of Ming Mao
+		Vec3 toward = player.position().subtract(this.position());
+		double horiz = Math.hypot(toward.x, toward.z);
+		double dx = horiz > 0.05D ? toward.x / horiz : Math.sin(-this.getYRot() * (Math.PI / 180.0D));
+		double dz = horiz > 0.05D ? toward.z / horiz : Math.cos(-this.getYRot() * (Math.PI / 180.0D));
+		double seatX = this.getX() + dx * 1.45D;
+		double seatY = player.getY();
+		double seatZ = this.getZ() + dz * 1.45D;
+
+		ForcedSeatEntity seat = Bistro.FORCED_SEAT.create(level, EntitySpawnReason.MOB_SUMMONED);
+		if (seat != null) {
+			seat.setPos(seatX, seatY, seatZ);
+			seat.configure(player, this, PHOTO_HOLD_DURATION_TICKS);
+			level.addFreshEntity(seat);
+			player.stopRiding();
+			player.setDeltaMovement(Vec3.ZERO);
+			player.startRiding(seat, true, false);
+		}
+
+		// Apply all 5 debuffs for 7 seconds (140 ticks): Blindness, Nausea, Slowness, Poison, Freezing!
+		player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, PHOTO_HOLD_DURATION_TICKS, 0));
+		player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, PHOTO_HOLD_DURATION_TICKS, 1));
+		player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, PHOTO_HOLD_DURATION_TICKS, 4));
+		player.addEffect(new MobEffectInstance(MobEffects.POISON, PHOTO_HOLD_DURATION_TICKS, 0));
+		player.addEffect(new MobEffectInstance(MobEffects.FREEZING, PHOTO_HOLD_DURATION_TICKS, 0));
+		player.setTicksFrozen(Math.max(player.getTicksFrozen(), PHOTO_HOLD_DURATION_TICKS));
+
+		// Trigger 7-second HUD photo display on the captured player's client!
+		ServerPlayNetworking.send(player, new MingMaoPhotoPayload(PHOTO_HOLD_DURATION_TICKS));
+
+		player.sendSystemMessage(
+			Component.literal("<茗猫> 坐好！给我好好欣赏女装照！").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+		);
+		level.playSound(
+			null,
+			this.getX(),
+			this.getY(),
+			this.getZ(),
+			SoundEvents.ELDER_GUARDIAN_CURSE,
+			SoundSource.HOSTILE,
+			1.0F,
+			1.15F
+		);
 	}
 
 	private void alarm(ServerLevel level) {
@@ -518,7 +686,7 @@ public class Actor extends PathfinderMob {
 
 	@Override
 	public boolean doHurtTarget(ServerLevel level, Entity target) {
-		if (this.seated() || (target instanceof LivingEntity living && !this.canAttack(living))) {
+		if (this.seated() || this.photoHoldTicks > 0 || (target instanceof LivingEntity living && !this.canAttack(living))) {
 			return false;
 		}
 		boolean hit = super.doHurtTarget(level, target);
@@ -583,7 +751,7 @@ public class Actor extends PathfinderMob {
 		} else if (this.getType() == Bistro.GUARD) {
 			drops = new Item[]{Bistro.BATON};
 		} else {
-			drops = new Item[]{Bistro.SAUCE, Bistro.ALARM, Bistro.BLADE};
+			drops = new Item[]{Bistro.SAUCE, Bistro.ALARM, Bistro.BLADE, Bistro.NORTHEAST_STAFF};
 		}
 		for (Item drop : drops) {
 			this.spawnAtLocation(level, new ItemStack(drop));
@@ -599,6 +767,8 @@ public class Actor extends PathfinderMob {
 		output.putBoolean("Called", this.called);
 		output.putInt("Anger", this.anger);
 		output.putInt("Delay", this.callDelay);
+		output.putInt("PearlCooldown", this.pearlCooldown);
+		output.putInt("PhotoCooldown", this.photoCooldown);
 	}
 
 	@Override
@@ -610,6 +780,8 @@ public class Actor extends PathfinderMob {
 		this.called = input.getBooleanOr("Called", false);
 		this.anger = input.getIntOr("Anger", 0);
 		this.callDelay = input.getIntOr("Delay", 0);
+		this.pearlCooldown = input.getIntOr("PearlCooldown", 0);
+		this.photoCooldown = input.getIntOr("PhotoCooldown", 0);
 		this.gear();
 	}
 }

@@ -3,6 +3,10 @@ package com.mindcontroldog.bistro;
 import com.mindcontroldog.MindControlDogMod;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
@@ -14,13 +18,21 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.NoopRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -36,6 +48,110 @@ public final class DiningClient implements ClientModInitializer {
 			}
 		});
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Bistro.CLOWN, ClownRenderer::new);
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Bistro.WATER_PEARL, WaterPearlRenderer::new);
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Bistro.FORCED_SEAT, NoopRenderer::new);
+
+		ClientPlayNetworking.registerGlobalReceiver(
+			MingMaoPhotoPayload.TYPE,
+			(payload, context) -> context.client().execute(() -> MingMaoPhotoOverlay.show(payload.durationTicks()))
+		);
+		HudElementRegistry.addLast(
+			MindControlDogMod.id("ming_mao_photo_overlay"),
+			MingMaoPhotoOverlay::render
+		);
+		ClientTickEvents.END_CLIENT_TICK.register(client -> MingMaoPhotoOverlay.clientTick());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> MingMaoPhotoOverlay.clear());
+	}
+
+	static final class WaterPearlState extends EntityRenderState {
+		float age;
+	}
+
+	static final class WaterPearlModel extends EntityModel<WaterPearlState> {
+		private final ModelPart outer;
+		private final ModelPart core;
+
+		WaterPearlModel() {
+			super(mesh());
+			this.outer = this.root.getChild("outer");
+			this.core = this.root.getChild("core");
+		}
+
+		static ModelPart mesh() {
+			MeshDefinition mesh = new MeshDefinition();
+			PartDefinition root = mesh.getRoot();
+			// Outer glistening water sphere (3 overlapping bevel boxes -> smooth spherical orb)
+			root.addOrReplaceChild(
+				"outer",
+				CubeListBuilder.create()
+					.texOffs(0, 0).addBox(-3.2F, -3.2F, -3.2F, 6.4F, 6.4F, 6.4F)
+					.texOffs(0, 12).addBox(-3.8F, -2.2F, -2.2F, 7.6F, 4.4F, 4.4F)
+					.texOffs(0, 12).addBox(-2.2F, -3.8F, -2.2F, 4.4F, 7.6F, 4.4F)
+					.texOffs(0, 12).addBox(-2.2F, -2.2F, -3.8F, 4.4F, 4.4F, 7.6F),
+				PartPose.offset(0.0F, 0.0F, 0.0F)
+			);
+			// Inner glowing sapphire pearl core
+			root.addOrReplaceChild(
+				"core",
+				CubeListBuilder.create()
+					.texOffs(16, 0).addBox(-1.8F, -1.8F, -1.8F, 3.6F, 3.6F, 3.6F),
+				PartPose.offset(0.0F, 0.0F, 0.0F)
+			);
+			return LayerDefinition.create(mesh, 32, 32).bakeRoot();
+		}
+
+		@Override
+		public void setupAnim(WaterPearlState state) {
+			super.setupAnim(state);
+			this.outer.yRot = state.age * 0.16F;
+			this.outer.xRot = state.age * 0.11F;
+			this.core.yRot = -state.age * 0.25F;
+			this.core.zRot = state.age * 0.18F;
+		}
+	}
+
+	static final class WaterPearlRenderer extends EntityRenderer<WaterPearlEntity, WaterPearlState> {
+		private static final Identifier TEXTURE = MindControlDogMod.id("textures/entity/water_pearl.png");
+		private final WaterPearlModel model = new WaterPearlModel();
+
+		WaterPearlRenderer(EntityRendererProvider.Context ctx) {
+			super(ctx);
+		}
+
+		@Override
+		public WaterPearlState createRenderState() {
+			return new WaterPearlState();
+		}
+
+		@Override
+		public void extractRenderState(WaterPearlEntity entity, WaterPearlState state, float partialTick) {
+			super.extractRenderState(entity, state, partialTick);
+			state.age = entity.getPearlAge() + partialTick;
+		}
+
+		@Override
+		public void submit(
+			WaterPearlState state,
+			PoseStack poseStack,
+			SubmitNodeCollector collector,
+			CameraRenderState camera
+		) {
+			poseStack.pushPose();
+			poseStack.translate(0.0F, 0.24F, 0.0F);
+			collector.submitModel(
+				this.model,
+				state,
+				poseStack,
+				RenderTypes.entityTranslucent(TEXTURE),
+				LightCoordsUtil.FULL_BRIGHT,
+				OverlayTexture.NO_OVERLAY,
+				-1,
+				null,
+				0
+			);
+			poseStack.popPose();
+			super.submit(state, poseStack, collector, camera);
+		}
 	}
 
 	static class ClownRenderer extends HumanoidMobRenderer<Clown67Entity, HumanoidRenderState, Person> {

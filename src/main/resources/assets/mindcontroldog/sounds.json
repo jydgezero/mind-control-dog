@@ -16,5 +16,17 @@
     "sounds": [
       "mindcontroldog:mj_kungfu"
     ]
+  },
+  "lingguang_prompt_1": {
+    "subtitle": "subtitles.mindcontroldog.lingguang_prompt_1",
+    "sounds": [
+      "mindcontroldog:lingguang_prompt_1"
+    ]
+  },
+  "lingguang_prompt_2": {
+    "subtitle": "subtitles.mindcontroldog.lingguang_prompt_2",
+    "sounds": [
+      "mindcontroldog:lingguang_prompt_2"
+    ]
   }
 }

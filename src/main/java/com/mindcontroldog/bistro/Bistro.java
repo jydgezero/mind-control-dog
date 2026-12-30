@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -91,6 +92,26 @@ public final class Bistro implements ModInitializer {
 			.build(ResourceKey.create(Registries.ENTITY_TYPE, MindControlDogMod.id("clown_67")))
 	);
 
+	public static final EntityType<WaterPearlEntity> WATER_PEARL = Registry.register(
+		BuiltInRegistries.ENTITY_TYPE,
+		MindControlDogMod.id("water_pearl"),
+		EntityType.Builder.of(WaterPearlEntity::new, MobCategory.MISC)
+			.sized(0.45F, 0.45F)
+			.clientTrackingRange(8)
+			.updateInterval(1)
+			.build(ResourceKey.create(Registries.ENTITY_TYPE, MindControlDogMod.id("water_pearl")))
+	);
+
+	public static final EntityType<ForcedSeatEntity> FORCED_SEAT = Registry.register(
+		BuiltInRegistries.ENTITY_TYPE,
+		MindControlDogMod.id("forced_seat"),
+		EntityType.Builder.of(ForcedSeatEntity::new, MobCategory.MISC)
+			.sized(0.2F, 0.2F)
+			.clientTrackingRange(8)
+			.updateInterval(1)
+			.build(ResourceKey.create(Registries.ENTITY_TYPE, MindControlDogMod.id("forced_seat")))
+	);
+
 	public static final Item OIL = item("motor_oil", new Item(props("motor_oil")));
 	public static final Item RICE = item("purple_curry", new Meal("purple_curry", false));
 	public static final Item SAUCE = item("soy_paste", new Meal("soy_paste", true));
@@ -138,6 +159,11 @@ public final class Bistro implements ModInitializer {
 			}
 		}
 	});
+
+	public static final Item NORTHEAST_STAFF = item(
+		"northeast_staff",
+		new NortheastStaffItem(props("northeast_staff").stacksTo(1).rarity(Rarity.EPIC))
+	);
 
 	public static final Item ALARM = item("alarm", new Item(props("alarm").stacksTo(1).rarity(Rarity.RARE)) {
 		@Override
@@ -274,6 +300,7 @@ public final class Bistro implements ModInitializer {
 						Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
 						(t, level, reason, pos, rng) -> level.getBlockState(pos.below()).isSolid()
 							&& level.getFluidState(pos).isEmpty()
+							&& (!id.equals("ming_mao") || rng.nextInt(8) == 0)
 					)
 			)
 				.sized(width, height)
@@ -287,6 +314,7 @@ public final class Bistro implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		PayloadTypeRegistry.clientboundPlay().register(MingMaoPhotoPayload.TYPE, MingMaoPhotoPayload.STREAM_CODEC);
 		actors.forEach((id, type) -> {
 			String eggId = id + "_spawn_egg";
 			item(eggId, new SpawnEggItem(props(eggId).spawns(type).dispensed(DispenseBehaviorIds.SPAWN_EGG)));
@@ -305,6 +333,8 @@ public final class Bistro implements ModInitializer {
 			}));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
 			.register(output -> output.accept(RESTAURANT_ITEM));
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT)
+			.register(output -> output.accept(NORTHEAST_STAFF));
 		BiomeModifications.addSpawn(
 			BiomeSelectors.includeByKey(Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS),
 			MobCategory.CREATURE,
@@ -313,11 +343,12 @@ public final class Bistro implements ModInitializer {
 			1,
 			1
 		);
+		// Lowered Ming Mao spawn weight (3 -> 1) combined with 1/8 placement roll for rarer Boss encounters.
 		BiomeModifications.addSpawn(
 			BiomeSelectors.includeByKey(Biomes.ICE_SPIKES, Biomes.FROZEN_PEAKS, Biomes.FROZEN_OCEAN, Biomes.DEEP_FROZEN_OCEAN),
 			MobCategory.CREATURE,
 			BOSS,
-			3,
+			1,
 			1,
 			1
 		);

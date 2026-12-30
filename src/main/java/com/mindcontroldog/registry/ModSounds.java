@@ -23,6 +23,22 @@ public final class ModSounds {
 		SoundEvent.createVariableRangeEvent(YI_SHU_LAUGH_ID)
 	);
 
+	public static final Identifier LINGGUANG_PROMPT_1_ID = MindControlDogMod.id("lingguang_prompt_1");
+
+	public static final SoundEvent LINGGUANG_PROMPT_1 = Registry.register(
+		BuiltInRegistries.SOUND_EVENT,
+		LINGGUANG_PROMPT_1_ID,
+		SoundEvent.createVariableRangeEvent(LINGGUANG_PROMPT_1_ID)
+	);
+
+	public static final Identifier LINGGUANG_PROMPT_2_ID = MindControlDogMod.id("lingguang_prompt_2");
+
+	public static final SoundEvent LINGGUANG_PROMPT_2 = Registry.register(
+		BuiltInRegistries.SOUND_EVENT,
+		LINGGUANG_PROMPT_2_ID,
+		SoundEvent.createVariableRangeEvent(LINGGUANG_PROMPT_2_ID)
+	);
+
 	private ModSounds() {
 	}
 

@@ -4,6 +4,7 @@ import com.mindcontroldog.MindControlDogMod;
 import com.mindcontroldog.bistro.Bistro;
 import com.mindcontroldog.registry.ModEntities;
 import com.mindcontroldog.registry.ModItems;
+import com.mindcontroldog.registry.ModSounds;
 import java.util.Comparator;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
@@ -19,6 +20,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -49,10 +52,11 @@ import org.jetbrains.annotations.Nullable;
  * - Neutral mob normally in blue-eye calm form; actively attacks Ming Mao (`Bistro.BOSS`)
  *   and Cave Dweller (`ModEntities.SHANDONG_PERSON`), entering red-eye angry form (holding its
  *   3D ergonomic office chair) while fighting them and returning to calm form after disengaging.
- * - If a player comes within 5 blocks holding "灵光ai帮我生成东北人吃大酱视频" or "东北大酱",
- *   permanently enters red-eye angry form, lifts its 3D office chair, broadcasts bold red text
- *   "老子也有我自己的人生，而不是帮你们生成这些狗屎几把屁视频", boosts attack damage to 12,
- *   and relentlessly tracks & attacks players across a wide 96-block radius without ever calming down.
+ * - Merely holding the paper note ("灵光ai帮我生成东北人吃大酱视频") no longer triggers auto-aggro.
+ *   Right-clicking the robot with the paper note plays Clip 1 ("帮我生成东北人吃大酱的视频"),
+ *   then triggers Clip 2 ("老子也有我自己的人生...") as the robot erupts into permanent red-eye
+ *   rage with its 3D chair, 12 ATK, bold red chat text, and 96-block wide tracking!
+ * - Holding 东北大酱 (`Bistro.SAUCE`) within 5 blocks still triggers permanent rage + Clip 2 directly.
  */
 public class LingguangRobotEntity extends PathfinderMob {
 	public static final double BASE_MAX_HEALTH = 40.0D;
@@ -64,6 +68,7 @@ public class LingguangRobotEntity extends PathfinderMob {
 	public static final double PERMANENT_RAGE_SPEED_BONUS = 0.06D;
 	public static final double TRIGGER_RADIUS = 5.0D;
 	public static final double WIDE_TRACK_RADIUS = 96.0D;
+	public static final int CLIP1_DURATION_TICKS = 60; // 3.0s exact length of Clip 1
 	public static final String RAGE_DIALOGUE = "老子也有我自己的人生，而不是帮你们生成这些狗屎几把屁视频";
 
 	private static final Identifier RAGE_ATTACK_MODIFIER_ID = MindControlDogMod.id("lingguang_rage_attack");
@@ -77,6 +82,10 @@ public class LingguangRobotEntity extends PathfinderMob {
 
 	@Nullable
 	private UUID rageTargetPlayerUuid;
+	@Nullable
+	private UUID pendingProvocateurUuid;
+	private int pendingNoteRageTicks;
+	private int noteAudioCooldownTicks;
 	private int repathTicks;
 
 	public LingguangRobotEntity(EntityType<? extends LingguangRobotEntity> entityType, Level level) {
@@ -129,16 +138,18 @@ public class LingguangRobotEntity extends PathfinderMob {
 		return type == Bistro.BOSS || type == ModEntities.SHANDONG_PERSON;
 	}
 
-	public static boolean isForbiddenTriggerItem(ItemStack stack) {
-		if (stack.isEmpty()) {
-			return false;
-		}
-		return stack.is(ModItems.LINGGUANG_PROMPT_NOTE) || stack.is(Bistro.SAUCE);
+	/**
+	 * Only holding 东北大酱 (`Bistro.SAUCE`) automatically provokes within 5 blocks;
+	 * holding the prompt note alone no longer triggers automatic aggression — players
+	 * must right-click the robot with the note to trigger the dual-audio meltdown!
+	 */
+	public static boolean isAutoTriggerItem(ItemStack stack) {
+		return !stack.isEmpty() && stack.is(Bistro.SAUCE);
 	}
 
-	public static boolean isPlayerHoldingForbiddenItem(Player player) {
-		return isForbiddenTriggerItem(player.getMainHandItem())
-			|| isForbiddenTriggerItem(player.getOffhandItem());
+	public static boolean isPlayerHoldingAutoTriggerItem(Player player) {
+		return isAutoTriggerItem(player.getMainHandItem())
+			|| isAutoTriggerItem(player.getOffhandItem());
 	}
 
 	public static Component buildRageDialogueComponent() {
@@ -168,14 +179,81 @@ public class LingguangRobotEntity extends PathfinderMob {
 	}
 
 	@Override
+	public InteractionResult mobInteract(Player player, InteractionHand hand) {
+		ItemStack held = player.getItemInHand(hand);
+		if (held.is(ModItems.LINGGUANG_PROMPT_NOTE)) {
+			if (this.level() instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
+				if (this.pendingNoteRageTicks <= 0 && this.noteAudioCooldownTicks <= 0) {
+					// Play Clip 1 ("帮我生成东北人吃大酱的视频") from the player/interaction spot,
+					// then erupt with Clip 2 ("老子也有我自己的人生...") + permanent chair rage!
+					serverLevel.playSound(
+						null,
+						player.getX(),
+						player.getY(),
+						player.getZ(),
+						ModSounds.LINGGUANG_PROMPT_1,
+						SoundSource.PLAYERS,
+						1.25F,
+						1.0F
+					);
+					this.pendingProvocateurUuid = serverPlayer.getUUID();
+					this.pendingNoteRageTicks = CLIP1_DURATION_TICKS;
+					this.noteAudioCooldownTicks = CLIP1_DURATION_TICKS + 130; // ~9.5s total audio lock
+					this.getNavigation().stop();
+					this.getLookControl().setLookAt(serverPlayer, 60.0F, 60.0F);
+				}
+			}
+			return InteractionResult.SUCCESS;
+		}
+		return super.mobInteract(player, hand);
+	}
+
+	@Override
 	protected void customServerAiStep(ServerLevel level) {
 		super.customServerAiStep(level);
 
-		// 1. Check 5-block permanent rage trigger from any player holding the prompt note or 东北大酱.
+		if (this.noteAudioCooldownTicks > 0) {
+			this.noteAudioCooldownTicks--;
+		}
+
+		// Handle 3-second Clip 1 -> Clip 2 + permanent rage windup after right-clicking with note.
+		if (this.pendingNoteRageTicks > 0) {
+			this.pendingNoteRageTicks--;
+			ServerPlayer provocateur = this.pendingProvocateurUuid != null
+				? level.getServer().getPlayerList().getPlayer(this.pendingProvocateurUuid)
+				: null;
+			if (provocateur != null && provocateur.isAlive() && provocateur.level() == level) {
+				this.getNavigation().stop();
+				this.getLookControl().setLookAt(provocateur, 60.0F, 60.0F);
+			}
+			if (this.pendingNoteRageTicks == 0) {
+				if (this.isPermanentlyAngry()) {
+					// Already permanently enraged: replay Clip 2 voice line from the robot!
+					level.playSound(
+						null,
+						this.getX(),
+						this.getY(),
+						this.getZ(),
+						ModSounds.LINGGUANG_PROMPT_2,
+						SoundSource.HOSTILE,
+						1.4F,
+						1.0F
+					);
+				} else {
+					this.triggerPermanentRage(level, provocateur, true);
+				}
+				this.pendingProvocateurUuid = null;
+			}
+			if (!this.isPermanentlyAngry()) {
+				return;
+			}
+		}
+
+		// 1. Check 5-block auto-trigger ONLY for 东北大酱 (holding paper note no longer auto-aggros!).
 		if (!this.isPermanentlyAngry()) {
-			ServerPlayer provocateur = this.findNearbyProvokingPlayer(level);
+			ServerPlayer provocateur = this.findNearbySaucePlayer(level);
 			if (provocateur != null) {
-				this.triggerPermanentRage(level, provocateur);
+				this.triggerPermanentRage(level, provocateur, true);
 			}
 		}
 
@@ -223,7 +301,7 @@ public class LingguangRobotEntity extends PathfinderMob {
 	}
 
 	@Nullable
-	private ServerPlayer findNearbyProvokingPlayer(ServerLevel level) {
+	private ServerPlayer findNearbySaucePlayer(ServerLevel level) {
 		double radiusSq = TRIGGER_RADIUS * TRIGGER_RADIUS;
 		ServerPlayer closest = null;
 		double bestDistSq = radiusSq;
@@ -232,7 +310,7 @@ public class LingguangRobotEntity extends PathfinderMob {
 				continue;
 			}
 			double distSq = this.distanceToSqr(player);
-			if (distSq <= bestDistSq && isPlayerHoldingForbiddenItem(player)) {
+			if (distSq <= bestDistSq && isPlayerHoldingAutoTriggerItem(player)) {
 				bestDistSq = distSq;
 				closest = player;
 			}
@@ -240,8 +318,10 @@ public class LingguangRobotEntity extends PathfinderMob {
 		return closest;
 	}
 
-	private void triggerPermanentRage(ServerLevel level, ServerPlayer provocateur) {
-		this.rageTargetPlayerUuid = provocateur.getUUID();
+	private void triggerPermanentRage(ServerLevel level, @Nullable ServerPlayer provocateur, boolean playVoice) {
+		if (provocateur != null) {
+			this.rageTargetPlayerUuid = provocateur.getUUID();
+		}
 		this.setPermanentlyAngry(true);
 
 		Component message = buildRageDialogueComponent();
@@ -251,16 +331,18 @@ public class LingguangRobotEntity extends PathfinderMob {
 			}
 		}
 
-		level.playSound(
-			null,
-			this.getX(),
-			this.getY(),
-			this.getZ(),
-			SoundEvents.IRON_GOLEM_HURT,
-			SoundSource.HOSTILE,
-			1.3F,
-			0.75F
-		);
+		if (playVoice) {
+			level.playSound(
+				null,
+				this.getX(),
+				this.getY(),
+				this.getZ(),
+				ModSounds.LINGGUANG_PROMPT_2,
+				SoundSource.HOSTILE,
+				1.4F,
+				1.0F
+			);
+		}
 		level.playSound(
 			null,
 			this.getX(),
@@ -294,10 +376,12 @@ public class LingguangRobotEntity extends PathfinderMob {
 			0.06D
 		);
 
-		this.getLookControl().setLookAt(provocateur, 45.0F, 45.0F);
-		if (this.canAttack(provocateur)) {
-			this.setTarget(provocateur);
-			this.repathTicks = 0;
+		if (provocateur != null) {
+			this.getLookControl().setLookAt(provocateur, 45.0F, 45.0F);
+			if (this.canAttack(provocateur)) {
+				this.setTarget(provocateur);
+				this.repathTicks = 0;
+			}
 		}
 	}
 
@@ -339,7 +423,6 @@ public class LingguangRobotEntity extends PathfinderMob {
 				if (this.canAttack(original)) {
 					trackedPlayer = original;
 				} else {
-					// Provoking player is in Creative mode: still glare menacingly while holding the chair!
 					this.getLookControl().setLookAt(original, 45.0F, 45.0F);
 				}
 			}

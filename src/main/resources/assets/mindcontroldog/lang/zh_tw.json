@@ -216,6 +216,12 @@
   "entity.mindcontroldog.lingguang_robot": "靈光AI機器人",
   "item.mindcontroldog.lingguang_robot_spawn_egg": "靈光AI機器人生怪蛋",
   "item.mindcontroldog.lingguang_prompt_note": "灵光ai帮我生成东北人吃大酱视频",
-  "tooltip.mindcontroldog.lingguang_prompt_note.desc": "紙條上寫著離譜的AI影片請求，靠近靈光AI機器人5格內持有後果自負",
-  "message.mindcontroldog.lingguang_prompt_note.read": "紙條內容：「灵光ai帮我生成东北人吃大酱视频」"
+  "tooltip.mindcontroldog.lingguang_prompt_note.desc": "拿著此紙條右鍵靈光AI機器人，播放請求並觸發其語音暴走",
+  "message.mindcontroldog.lingguang_prompt_note.read": "紙條內容：「灵光ai帮我生成东北人吃大酱视频」",
+  "item.mindcontroldog.northeast_staff": "東北之杖",
+  "tooltip.mindcontroldog.northeast_staff.use": "右鍵釋放「流小珍珠」：召喚8發自動追蹤敵人的水球（每發6傷害+2秒冰凍）",
+  "entity.mindcontroldog.water_pearl": "小珍珠水球",
+  "entity.mindcontroldog.forced_seat": "強制坐席",
+  "subtitles.mindcontroldog.lingguang_prompt_1": "靈光AI：幫我生成東北人吃大醬的影片",
+  "subtitles.mindcontroldog.lingguang_prompt_2": "靈光AI機器人：老子也有我自己的人生"
 }

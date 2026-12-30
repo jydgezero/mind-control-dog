@@ -216,6 +216,12 @@
   "entity.mindcontroldog.lingguang_robot": "Lingguang AI Robot",
   "item.mindcontroldog.lingguang_robot_spawn_egg": "Lingguang AI Robot Spawn Egg",
   "item.mindcontroldog.lingguang_prompt_note": "Lingguang AI Generate Northeast Bean Paste Video",
-  "tooltip.mindcontroldog.lingguang_prompt_note.desc": "A scribbled AI prompt note — holding this within 5 blocks of a Lingguang AI Robot triggers permanent chair-smashing rage",
-  "message.mindcontroldog.lingguang_prompt_note.read": "Note reads: \"灵光ai帮我生成东北人吃大酱视频\""
+  "tooltip.mindcontroldog.lingguang_prompt_note.desc": "Right-click a Lingguang AI Robot while holding this note to play the prompt & trigger its voiced meltdown",
+  "message.mindcontroldog.lingguang_prompt_note.read": "Note reads: \"灵光ai帮我生成东北人吃大酱视频\"",
+  "item.mindcontroldog.northeast_staff": "Northeast Staff",
+  "tooltip.mindcontroldog.northeast_staff.use": "Right-click to unleash Little Pearls: 8 homing water orbs (6 damage + 2s Freeze each)",
+  "entity.mindcontroldog.water_pearl": "Water Pearl",
+  "entity.mindcontroldog.forced_seat": "Forced Seat",
+  "subtitles.mindcontroldog.lingguang_prompt_1": "Prompt: Generate Northeast Bean Paste Video",
+  "subtitles.mindcontroldog.lingguang_prompt_2": "Lingguang AI Robot: I Have My Own Life Too!"
 }
