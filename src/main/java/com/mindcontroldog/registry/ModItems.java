@@ -3,6 +3,7 @@ package com.mindcontroldog.registry;
 import com.mindcontroldog.MindControlDogMod;
 import com.mindcontroldog.item.GaokaoPaperItem;
 import com.mindcontroldog.item.GjnCabinItem;
+import com.mindcontroldog.item.LingguangPromptNoteItem;
 import com.mindcontroldog.item.MindControlDeviceItem;
 import com.mindcontroldog.item.RedSausageItem;
 import com.mindcontroldog.item.ScallionWrapItem;
@@ -69,6 +70,10 @@ public final class ModItems {
 	public static final ResourceKey<Item> GJN_CABIN_KEY =
 		ResourceKey.create(Registries.ITEM, GJN_CABIN_ID);
 
+	public static final Identifier LINGGUANG_PROMPT_NOTE_ID = MindControlDogMod.id("lingguang_prompt_note");
+	public static final ResourceKey<Item> LINGGUANG_PROMPT_NOTE_KEY =
+		ResourceKey.create(Registries.ITEM, LINGGUANG_PROMPT_NOTE_ID);
+
 	public static final Identifier MIND_CONTROL_DOG_SPAWN_EGG_ID = MindControlDogMod.id("mind_control_dog_spawn_egg");
 	public static final ResourceKey<Item> MIND_CONTROL_DOG_SPAWN_EGG_KEY =
 		ResourceKey.create(Registries.ITEM, MIND_CONTROL_DOG_SPAWN_EGG_ID);
@@ -92,6 +97,10 @@ public final class ModItems {
 	public static final Identifier GUO_JIANING_SPAWN_EGG_ID = MindControlDogMod.id("guo_jianing_spawn_egg");
 	public static final ResourceKey<Item> GUO_JIANING_SPAWN_EGG_KEY =
 		ResourceKey.create(Registries.ITEM, GUO_JIANING_SPAWN_EGG_ID);
+
+	public static final Identifier LINGGUANG_ROBOT_SPAWN_EGG_ID = MindControlDogMod.id("lingguang_robot_spawn_egg");
+	public static final ResourceKey<Item> LINGGUANG_ROBOT_SPAWN_EGG_KEY =
+		ResourceKey.create(Registries.ITEM, LINGGUANG_ROBOT_SPAWN_EGG_ID);
 
 	public static final Identifier MIND_CONTROL_DOG_TAB_ID = MindControlDogMod.id("mind_control_dog");
 	public static final ResourceKey<CreativeModeTab> MIND_CONTROL_DOG_TAB_KEY =
@@ -237,6 +246,17 @@ public final class ModItems {
 		)
 	);
 
+	public static final Item LINGGUANG_PROMPT_NOTE = Registry.register(
+		BuiltInRegistries.ITEM,
+		LINGGUANG_PROMPT_NOTE_ID,
+		new LingguangPromptNoteItem(
+			new Item.Properties()
+				.setId(LINGGUANG_PROMPT_NOTE_KEY)
+				.stacksTo(64)
+				.rarity(Rarity.UNCOMMON)
+		)
+	);
+
 	public static final Item MIND_CONTROL_DOG_SPAWN_EGG = Registry.register(
 		BuiltInRegistries.ITEM,
 		MIND_CONTROL_DOG_SPAWN_EGG_ID,
@@ -303,6 +323,17 @@ public final class ModItems {
 		)
 	);
 
+	public static final Item LINGGUANG_ROBOT_SPAWN_EGG = Registry.register(
+		BuiltInRegistries.ITEM,
+		LINGGUANG_ROBOT_SPAWN_EGG_ID,
+		new SpawnEggItem(
+			new Item.Properties()
+				.setId(LINGGUANG_ROBOT_SPAWN_EGG_KEY)
+				.spawns(ModEntities.LINGGUANG_ROBOT)
+				.dispensed(DispenseBehaviorIds.SPAWN_EGG)
+		)
+	);
+
 	public static final CreativeModeTab MIND_CONTROL_DOG_TAB = Registry.register(
 		BuiltInRegistries.CREATIVE_MODE_TAB,
 		MIND_CONTROL_DOG_TAB_KEY,
@@ -320,12 +351,14 @@ public final class ModItems {
 				output.accept(PC_MONITOR);
 				output.accept(GAOKAO_PAPER);
 				output.accept(GJN_CABIN);
+				output.accept(LINGGUANG_PROMPT_NOTE);
 				output.accept(MIND_CONTROL_DOG_SPAWN_EGG);
 				output.accept(TAN_ZHAN_SPAWN_EGG);
 				output.accept(ZHANG_CHENYU_SPAWN_EGG);
 				output.accept(SHANDONG_PERSON_SPAWN_EGG);
 				output.accept(YI_SHU_SPAWN_EGG);
 				output.accept(GUO_JIANING_SPAWN_EGG);
+				output.accept(LINGGUANG_ROBOT_SPAWN_EGG);
 			})
 			.build()
 	);
@@ -338,6 +371,7 @@ public final class ModItems {
 			.register(entries -> {
 				entries.accept(MIND_CONTROL_DEVICE);
 				entries.accept(GJN_CABIN);
+				entries.accept(LINGGUANG_PROMPT_NOTE);
 			});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT)
 			.register(entries -> entries.accept(MIND_CONTROL_DEVICE));
@@ -351,6 +385,7 @@ public final class ModItems {
 				entries.accept(HAHA_COIN);
 				entries.accept(HUMANITY);
 				entries.accept(GAOKAO_PAPER);
+				entries.accept(LINGGUANG_PROMPT_NOTE);
 			});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
 			.register(entries -> {
@@ -367,6 +402,7 @@ public final class ModItems {
 				entries.accept(SHANDONG_PERSON_SPAWN_EGG);
 				entries.accept(YI_SHU_SPAWN_EGG);
 				entries.accept(GUO_JIANING_SPAWN_EGG);
+				entries.accept(LINGGUANG_ROBOT_SPAWN_EGG);
 			});
 	}
 }

@@ -212,5 +212,10 @@
   "entity.mindcontroldog.mj": "MJ",
   "item.mindcontroldog.mj_spawn_egg": "MJ Spawn Egg",
   "item.mindcontroldog.mj_hand": "MJ's Dominant Hand",
-  "subtitles.mindcontroldog.mj_kungfu": "MJ practices kung fu"
+  "subtitles.mindcontroldog.mj_kungfu": "MJ practices kung fu",
+  "entity.mindcontroldog.lingguang_robot": "Lingguang AI Robot",
+  "item.mindcontroldog.lingguang_robot_spawn_egg": "Lingguang AI Robot Spawn Egg",
+  "item.mindcontroldog.lingguang_prompt_note": "Lingguang AI Generate Northeast Bean Paste Video",
+  "tooltip.mindcontroldog.lingguang_prompt_note.desc": "A scribbled AI prompt note — holding this within 5 blocks of a Lingguang AI Robot triggers permanent chair-smashing rage",
+  "message.mindcontroldog.lingguang_prompt_note.read": "Note reads: \"灵光ai帮我生成东北人吃大酱视频\""
 }

@@ -2,6 +2,7 @@ package com.mindcontroldog.registry;
 
 import com.mindcontroldog.MindControlDogMod;
 import com.mindcontroldog.entity.GuoJianingEntity;
+import com.mindcontroldog.entity.LingguangRobotEntity;
 import com.mindcontroldog.entity.MindControlDogEntity;
 import com.mindcontroldog.entity.ShandongPersonEntity;
 import com.mindcontroldog.entity.TanZhanEntity;
@@ -46,6 +47,10 @@ public final class ModEntities {
 	public static final Identifier GUO_JIANING_ID = MindControlDogMod.id("guo_jianing");
 	public static final ResourceKey<EntityType<?>> GUO_JIANING_KEY =
 		ResourceKey.create(Registries.ENTITY_TYPE, GUO_JIANING_ID);
+
+	public static final Identifier LINGGUANG_ROBOT_ID = MindControlDogMod.id("lingguang_robot");
+	public static final ResourceKey<EntityType<?>> LINGGUANG_ROBOT_KEY =
+		ResourceKey.create(Registries.ENTITY_TYPE, LINGGUANG_ROBOT_ID);
 
 	public static final EntityType<MindControlDogEntity> MIND_CONTROL_DOG = Registry.register(
 		BuiltInRegistries.ENTITY_TYPE,
@@ -117,6 +122,16 @@ public final class ModEntities {
 			.build(GUO_JIANING_KEY)
 	);
 
+	public static final EntityType<LingguangRobotEntity> LINGGUANG_ROBOT = Registry.register(
+		BuiltInRegistries.ENTITY_TYPE,
+		LINGGUANG_ROBOT_ID,
+		EntityType.Builder.of(LingguangRobotEntity::new, MobCategory.CREATURE)
+			.sized(0.75F, 2.05F)
+			.eyeHeight(1.78F)
+			.clientTrackingRange(12)
+			.build(LINGGUANG_ROBOT_KEY)
+	);
+
 	private ModEntities() {
 	}
 
@@ -126,6 +141,7 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(ZHANG_CHENYU, ZhangChenyuEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(SHANDONG_PERSON, ShandongPersonEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(GUO_JIANING, GuoJianingEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(LINGGUANG_ROBOT, LingguangRobotEntity.createAttributes());
 		BiomeModifications.addSpawn(
 			BiomeSelectors.includeByKey(Biomes.PLAINS, Biomes.MEADOW, Biomes.WINDSWEPT_HILLS),
 			MobCategory.CREATURE,

@@ -1,13 +1,13 @@
 # 脑控狗 (Mind Control Dog) — Minecraft 26.4.1 Fabric Mod
 
 > **作者 (Authors)**：**ZER0.**（[@jydgezero](https://github.com/jydgezero)）& **Wldmts1**（[@Wldmts1](https://github.com/Wldmts1)）  
-> **最新版本**：[`v2.0.93+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.93%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
+> **最新版本**：[`v2.0.94+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.94%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
 
 为 Minecraft **26.4.1 (Fabric)** 打造的模组，所有内容均收纳在创造模式物品栏的独立分类 **“脑控狗”** 中，方便一键查找与测试。
 
 ## 一键下载
 
-- **[下载最新版 mind-control-dog-2.0.93+26.4.1.jar](./releases/mind-control-dog-2.0.93%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
+- **[下载最新版 mind-control-dog-2.0.94+26.4.1.jar](./releases/mind-control-dog-2.0.94%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
 
 ## 模组内容
 
@@ -68,9 +68,13 @@
 - 击败 MJ 可获得 **MJ的惯用手**。手持时右键发射蛛网弹，命中造成 5 点伤害和 5 秒盘丝，在命中处形成持续 3 秒的 2×2×2 蛛网。
 - 用 `/summon mindcontroldog:mj` 召唤 MJ，用 `/give @s mindcontroldog:mj_hand` 获取手套。
 
+### 13. 灵光AI机器人 (`mindcontroldog:lingguang_robot`) 与纸条「灵光ai帮我生成东北人吃大酱视频」
+- **灵光AI机器人**：40 血、16 护甲、8 攻，默认蓝眼平静形态（暗钛机身 + 背部发光「灵光」显示屏），中立生物；发现 **茗猫** 或 **山洞人** 时切换为红眼愤怒形态并抄起 **精细 3D 人体工学网布转椅** 主动攻击，脱战后恢复平静。
+- **永久愤怒暴走**：当玩家在 5 格内手持 **灵光ai帮我生成东北人吃大酱视频**（`mindcontroldog:lingguang_prompt_note`）或 **东北大酱** 时，机器人立刻红眼暴走举椅、在聊天栏发送粗体红字 **`老子也有我自己的人生，而不是帮你们生成这些狗屎几把屁视频`**，攻击力提升至 **12 点**并在 **96 格大范围内**永久追踪攻击玩家、不再恢复平静。
+
 ## 安装与构建
 - **环境要求**：Minecraft `26.4.1`、Fabric Loader `>=0.20.1`、Fabric API `0.170.1+26.4.1`、Java `25`。
-- 将 [`releases/mind-control-dog-2.0.93+26.4.1.jar`](./releases/mind-control-dog-2.0.93%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
+- 将 [`releases/mind-control-dog-2.0.94+26.4.1.jar`](./releases/mind-control-dog-2.0.94%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
 - 本地构建：
   ```bash
   ./gradlew build

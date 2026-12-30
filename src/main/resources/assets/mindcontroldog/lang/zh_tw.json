@@ -212,5 +212,10 @@
   "entity.mindcontroldog.mj": "MJ",
   "item.mindcontroldog.mj_spawn_egg": "MJ生怪蛋",
   "item.mindcontroldog.mj_hand": "MJ的慣用手",
-  "subtitles.mindcontroldog.mj_kungfu": "MJ：學功夫，練武術！"
+  "subtitles.mindcontroldog.mj_kungfu": "MJ：學功夫，練武術！",
+  "entity.mindcontroldog.lingguang_robot": "靈光AI機器人",
+  "item.mindcontroldog.lingguang_robot_spawn_egg": "靈光AI機器人生怪蛋",
+  "item.mindcontroldog.lingguang_prompt_note": "灵光ai帮我生成东北人吃大酱视频",
+  "tooltip.mindcontroldog.lingguang_prompt_note.desc": "紙條上寫著離譜的AI影片請求，靠近靈光AI機器人5格內持有後果自負",
+  "message.mindcontroldog.lingguang_prompt_note.read": "紙條內容：「灵光ai帮我生成东北人吃大酱视频」"
 }
