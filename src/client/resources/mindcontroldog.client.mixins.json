@@ -3,7 +3,9 @@
 	"package": "com.mindcontroldog.mixin.client",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"FirstPersonHandsAndItemsRendererMixin"
+		"FirstPersonHandsAndItemsRendererMixin",
+		"MinecraftMixin",
+		"PlayerModelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

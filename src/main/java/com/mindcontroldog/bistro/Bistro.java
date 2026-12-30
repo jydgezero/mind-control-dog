@@ -8,6 +8,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -36,6 +37,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -165,12 +167,18 @@ public final class Bistro implements ModInitializer {
 		new NortheastStaffItem(props("northeast_staff").stacksTo(1).rarity(Rarity.EPIC))
 	);
 
+	public static final int ALARM_COOLDOWN_TICKS = 10 * 20; // Reduced from 60s (1200) to 10s (200)
+
 	public static final Item ALARM = item("alarm", new Item(props("alarm").stacksTo(1).rarity(Rarity.RARE)) {
 		@Override
 		public InteractionResult use(Level level, Player player, InteractionHand hand) {
+			ItemStack stack = player.getItemInHand(hand);
+			if (player.getCooldowns().isOnCooldown(stack)) {
+				return InteractionResult.FAIL;
+			}
 			if (level instanceof ServerLevel sl) {
 				Actor.guards(sl, player, player, null);
-				player.getCooldowns().addCooldown(player.getItemInHand(hand), 1200);
+				player.getCooldowns().addCooldown(stack, ALARM_COOLDOWN_TICKS);
 			}
 			return InteractionResult.SUCCESS;
 		}
@@ -315,6 +323,21 @@ public final class Bistro implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		PayloadTypeRegistry.clientboundPlay().register(MingMaoPhotoPayload.TYPE, MingMaoPhotoPayload.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(DomainTimerPayload.TYPE, DomainTimerPayload.STREAM_CODEC);
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
+			if (!(entity instanceof Player victim) || !(victim.level() instanceof ServerLevel sl)) {
+				return;
+			}
+			Entity attacker = source.getEntity();
+			if (attacker instanceof Player attackerPlayer && attackerPlayer != victim) {
+				WaterPearlEntity.recordPlayerAttack(victim.getUUID(), attackerPlayer.getUUID(), sl.getGameTime());
+			} else if (attacker instanceof OwnableEntity ownable && ownable.getOwnerReference() != null) {
+				java.util.UUID ownerUuid = ownable.getOwnerReference().getUUID();
+				if (ownerUuid != null && !ownerUuid.equals(victim.getUUID())) {
+					WaterPearlEntity.recordPlayerAttack(victim.getUUID(), ownerUuid, sl.getGameTime());
+				}
+			}
+		});
 		actors.forEach((id, type) -> {
 			String eggId = id + "_spawn_egg";
 			item(eggId, new SpawnEggItem(props(eggId).spawns(type).dispensed(DispenseBehaviorIds.SPAWN_EGG)));
@@ -357,6 +380,9 @@ public final class Bistro implements ModInitializer {
 			Trail.get(level).tick(level);
 			DomainChallengeManager.tick(level);
 		});
-		ServerLifecycleEvents.SERVER_STOPPING.register(server -> DomainChallengeManager.clearAll());
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			DomainChallengeManager.clearAll(server);
+			WaterPearlEntity.clearAttackerMemory();
+		});
 	}
 }

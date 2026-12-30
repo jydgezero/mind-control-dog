@@ -22,8 +22,12 @@ public final class WebShooter extends Item {
     private static final ResourceKey<DamageType> WEB = ResourceKey.create(Registries.DAMAGE_TYPE, id("mj_web"));
     static final ResourceKey<DamageType> PUNCH = ResourceKey.create(Registries.DAMAGE_TYPE, id("mj_punch"));
     private static final Map<ServerLevel,List<Shot>> SHOTS = new WeakHashMap<>();
-    private static final DustParticleOptions THREAD = new DustParticleOptions(0xf1faff, .75f);
+    static final DustParticleOptions THREAD = new DustParticleOptions(0xf1faff, .75f);
     WebShooter(Properties props) { super(props); }
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> adder, TooltipFlag flag) {
+        adder.accept(net.minecraft.network.chat.Component.translatable("tooltip.mindcontroldog.mj_hand.right").withStyle(net.minecraft.ChatFormatting.AQUA));
+        adder.accept(net.minecraft.network.chat.Component.translatable("tooltip.mindcontroldog.mj_hand.left").withStyle(net.minecraft.ChatFormatting.YELLOW));
+    }
     @Override public InteractionResult use(Level world, Player player, InteractionHand hand) {
         ItemStack glove = player.getItemInHand(hand);
         if (player.isSpectator() || player.getCooldowns().isOnCooldown(glove)) return InteractionResult.FAIL;

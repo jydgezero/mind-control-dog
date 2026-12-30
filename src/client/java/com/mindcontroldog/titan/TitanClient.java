@@ -1,7 +1,14 @@
 package com.mindcontroldog.titan;
 
 import com.mindcontroldog.MindControlDogMod;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -23,6 +30,20 @@ public final class TitanClient implements ClientModInitializer {
     public void onInitializeClient() {
         Apparitions.register();
         EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, TitanPack.BOSS, Renderer::new);
+
+        KeyMapping gauntletMenuKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.mindcontroldog.gauntlet_menu", InputConstants.KEY_LALT, KeyMapping.Category.GAMEPLAY)
+        );
+        ClientPlayNetworking.registerGlobalReceiver(
+                GauntletModePayload.Sync.TYPE,
+                (payload, context) -> context.client().execute(() -> GauntletClientHud.onServerSync(payload.skillId()))
+        );
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> GauntletClientHud.clientTick(mc, gauntletMenuKey));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> GauntletClientHud.clear());
+        HudElementRegistry.addLast(
+                MindControlDogMod.id("gauntlet_skill_hud"),
+                graphics -> GauntletClientHud.renderHud(graphics, gauntletMenuKey)
+        );
     }
 
     static class State extends LivingEntityRenderState {

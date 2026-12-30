@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -22,10 +23,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Marker;
-import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
-import net.minecraft.world.scores.ScoreHolder;
-import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 
 /**
  * Orchestrates "领域展开，67餐厅" triggered by {@link Clown67Entity} in exact requested order:
@@ -34,16 +32,14 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
  * 3. Find the nearest 67餐厅 (or generate one in place if none exists), teleport the player
  *    in front of 67餐厅厨师, and discard the Clown.
  * 4. Buff 67餐厅厨师 with Resistance III (amplifier 2) and Speed II (amplifier 1).
- * 5. Display a 120-second sidebar scoreboard countdown on the right and warn the player to
- *    eat all curry plates on the tables within 120s, otherwise the Chef summons Wang Guards.
+ * 5. Display a 120-second right-side scoreboard countdown via dedicated per-player S2C payload
+ *    and warn the player to eat all curry plates within 120s, otherwise the Chef summons Wang Guards.
  * 6. If all curry plates are eaten in time, remove the Chef's buff effects and clear the timer;
  *    otherwise when the 120s timer expires, the Chef summons Wang Guards to attack the player.
  */
 public final class DomainChallengeManager {
 	public static final int CHALLENGE_DURATION_TICKS = 120 * 20;
-	private static final String TIMER_OBJECTIVE = "mcd_domain_67";
-	private static final ScoreHolder TIME_ROW = ScoreHolder.forNameOnly("§e剩余时间(秒)");
-	private static final ScoreHolder CURRY_ROW = ScoreHolder.forNameOnly("§d剩余咖喱饭(盘)");
+	private static final String LEGACY_TIMER_OBJECTIVE = "mcd_domain_67";
 
 	private static final Map<UUID, ActiveChallenge> ACTIVE = new HashMap<>();
 
@@ -59,6 +55,7 @@ public final class DomainChallengeManager {
 		int ticksRemaining;
 		int lastDisplayedSeconds = -1;
 		int lastDisplayedCurry = -1;
+		int syncHeartbeat;
 
 		ActiveChallenge(
 			UUID playerUuid,
@@ -99,6 +96,9 @@ public final class DomainChallengeManager {
 	}
 
 	public static void triggerDomainExpansion(ServerLevel level, Clown67Entity clown, ServerPlayer player) {
+		// Clean up any legacy server scoreboard objective from older versions to prevent overlaps
+		removeLegacyObjective(level.getServer());
+
 		// Step 1: Give player 5s Blindness 0 and 20s Hunger 3.
 		player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 5 * 20, 0));
 		player.addEffect(new MobEffectInstance(MobEffects.HUNGER, 20 * 20, 2));
@@ -169,7 +169,8 @@ public final class DomainChallengeManager {
 			0.2D
 		);
 
-		// Step 5: Start 120-second sidebar scoreboard countdown and remind the player.
+		// Step 5: Start 120-second right-side scoreboard countdown and remind the player.
+		int initialCurry = Math.max(1, Restaurant67Placer.countRemainingCurryPlates(level, markerPos));
 		ActiveChallenge challenge = new ActiveChallenge(
 			player.getUUID(),
 			level,
@@ -178,8 +179,10 @@ public final class DomainChallengeManager {
 			markerPos,
 			CHALLENGE_DURATION_TICKS
 		);
+		challenge.lastDisplayedSeconds = 120;
+		challenge.lastDisplayedCurry = initialCurry;
 		ACTIVE.put(player.getUUID(), challenge);
-		updateSidebar(level.getServer(), 120, Restaurant67Placer.countRemainingCurryPlates(level, markerPos));
+		syncHud(player, true, 120, initialCurry);
 
 		player.sendSystemMessage(
 			Component.translatable("message.mindcontroldog.domain_67.reminder")
@@ -192,7 +195,6 @@ public final class DomainChallengeManager {
 			return;
 		}
 		MinecraftServer server = level.getServer();
-		boolean changed = false;
 
 		Iterator<Map.Entry<UUID, ActiveChallenge>> it = ACTIVE.entrySet().iterator();
 		while (it.hasNext()) {
@@ -203,8 +205,10 @@ public final class DomainChallengeManager {
 
 			ServerPlayer player = server.getPlayerList().getPlayer(c.playerUuid);
 			if (player == null || !player.isAlive() || player.level() != level) {
+				if (player != null) {
+					syncHud(player, false, 0, 0);
+				}
 				it.remove();
-				changed = true;
 				continue;
 			}
 
@@ -236,17 +240,21 @@ public final class DomainChallengeManager {
 					Component.translatable("message.mindcontroldog.domain_67.cleared")
 						.withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
 				);
+				syncHud(player, false, 0, 0);
 				it.remove();
-				changed = true;
 				continue;
 			}
 
 			c.ticksRemaining--;
 			int secondsLeft = Math.max(0, (c.ticksRemaining + 19) / 20);
-			if (secondsLeft != c.lastDisplayedSeconds || remainingCurry != c.lastDisplayedCurry) {
+			c.syncHeartbeat++;
+			if (secondsLeft != c.lastDisplayedSeconds
+				|| remainingCurry != c.lastDisplayedCurry
+				|| c.syncHeartbeat >= 20) {
 				c.lastDisplayedSeconds = secondsLeft;
 				c.lastDisplayedCurry = remainingCurry;
-				updateSidebar(server, secondsLeft, remainingCurry);
+				c.syncHeartbeat = 0;
+				syncHud(player, true, secondsLeft, remainingCurry);
 			}
 
 			if (c.ticksRemaining <= 0) {
@@ -261,43 +269,33 @@ public final class DomainChallengeManager {
 				} else {
 					Actor.guards(level, player, null, player);
 				}
+				syncHud(player, false, 0, 0);
 				it.remove();
-				changed = true;
 			}
-		}
-
-		if (changed && ACTIVE.isEmpty()) {
-			clearSidebar(server);
 		}
 	}
 
-	private static void updateSidebar(MinecraftServer server, int secondsLeft, int remainingCurry) {
-		ServerScoreboard sb = server.getScoreboard();
-		Objective obj = sb.getObjective(TIMER_OBJECTIVE);
-		if (obj == null) {
-			obj = sb.addObjective(
-				TIMER_OBJECTIVE,
-				ObjectiveCriteria.DUMMY,
-				Component.literal("§6§l领域展开 · 67餐厅"),
-				ObjectiveCriteria.RenderType.INTEGER,
-				false,
-				null
-			);
+	private static void syncHud(ServerPlayer player, boolean active, int secondsLeft, int remainingCurry) {
+		ServerPlayNetworking.send(player, new DomainTimerPayload(active, secondsLeft, remainingCurry));
+	}
+
+	private static void removeLegacyObjective(MinecraftServer server) {
+		if (server == null) {
+			return;
 		}
-		sb.setDisplayObjective(DisplaySlot.SIDEBAR, obj);
-		sb.getOrCreatePlayerScore(TIME_ROW, obj).set(secondsLeft);
-		sb.getOrCreatePlayerScore(CURRY_ROW, obj).set(remainingCurry);
+		ServerScoreboard sb = server.getScoreboard();
+		Objective obj = sb.getObjective(LEGACY_TIMER_OBJECTIVE);
+		if (obj != null) {
+			sb.removeObjective(obj);
+		}
 	}
 
 	public static void clearAll() {
 		ACTIVE.clear();
 	}
 
-	private static void clearSidebar(MinecraftServer server) {
-		ServerScoreboard sb = server.getScoreboard();
-		Objective obj = sb.getObjective(TIMER_OBJECTIVE);
-		if (obj != null) {
-			sb.removeObjective(obj);
-		}
+	public static void clearAll(MinecraftServer server) {
+		ACTIVE.clear();
+		removeLegacyObjective(server);
 	}
 }

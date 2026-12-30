@@ -59,10 +59,12 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 public class Actor extends PathfinderMob {
-	public static final int PEARL_COOLDOWN_TICKS = 30 * 20;      // 30s Skill 1 cooldown ("流小珍珠")
+	public static final int PEARL_COOLDOWN_TICKS = 15 * 20;      // 15s Skill 1 cooldown ("流小珍珠")
 	public static final int PHOTO_COOLDOWN_TICKS = 120 * 20;     // 120s Skill 2 cooldown ("欣赏女装照")
-	public static final int PHOTO_HOLD_DURATION_TICKS = 7 * 20;  // 7s forced sit & photo display
+	public static final int PHOTO_HOLD_DURATION_TICKS = 3 * 20;  // 3s forced sit, debuffs & photo display
 	public static final double PHOTO_GRAB_RADIUS = 3.0D;
+	public static final String PEARL_SKILL_DIALOGUE = "想分裂东北是不可能的，坚持一个中国原则，谢谢";
+	public static final String PHOTO_SKILL_DIALOGUE = "但肖像权可是有完整的法律条款不回击是为可能的据理力争做准备";
 
 	private static final EntityDataAccessor<Boolean> SEATED =
 		SynchedEntityData.defineId(Actor.class, EntityDataSerializers.BOOLEAN);
@@ -161,7 +163,17 @@ public class Actor extends PathfinderMob {
 		if (this.getType() == Bistro.BOSS) {
 			this.goalSelector.addGoal(1, new AvoidEntityGoal<>(this, ZhangChenyuEntity.class, 16.0F, 1.45D, 1.65D));
 		}
-		this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1D, true, this.getType() == Bistro.BOSS ? 13 : 20));
+		this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1D, true, this.getType() == Bistro.BOSS ? 13 : 20) {
+			@Override
+			public boolean canUse() {
+				return Actor.this.photoHoldTicks <= 0 && super.canUse();
+			}
+
+			@Override
+			public boolean canContinueToUse() {
+				return Actor.this.photoHoldTicks <= 0 && super.canContinueToUse();
+			}
+		});
 		this.goalSelector.addGoal(3, new Goal() {
 			{
 				this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
@@ -192,7 +204,17 @@ public class Actor extends PathfinderMob {
 			}
 		});
 		if (this.getType() != Bistro.DOG && this.getType() != Bistro.CHEF) {
-			this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.76D));
+			this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.76D) {
+				@Override
+				public boolean canUse() {
+					return Actor.this.photoHoldTicks <= 0 && super.canUse();
+				}
+
+				@Override
+				public boolean canContinueToUse() {
+					return Actor.this.photoHoldTicks <= 0 && super.canContinueToUse();
+				}
+			});
 		}
 		this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 10.0F));
 		this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
@@ -201,11 +223,6 @@ public class Actor extends PathfinderMob {
 	@Override
 	public boolean isPushable() {
 		return !this.seated() && this.photoHoldTicks <= 0 && super.isPushable();
-	}
-
-	@Override
-	protected boolean isImmobile() {
-		return this.photoHoldTicks > 0 || super.isImmobile();
 	}
 
 	@Override
@@ -466,9 +483,13 @@ public class Actor extends PathfinderMob {
 			this.photoCooldown--;
 		}
 
-		// During Skill 2 ("欣赏女装照"), Ming Mao is immobilized for the full 7 seconds.
+		// During Skill 2 ("欣赏女装照"), Ming Mao stays immobilized for 3 seconds (60 ticks),
+		// then immediately resumes normal melee combat while skills are on cooldown.
 		if (this.photoHoldTicks > 0) {
 			this.photoHoldTicks--;
+			this.xxa = 0.0F;
+			this.zza = 0.0F;
+			this.setJumping(false);
 			this.getNavigation().stop();
 			this.setDeltaMovement(0.0D, Math.min(0.0D, this.getDeltaMovement().y), 0.0D);
 			ServerPlayer victim = this.photoVictim != null
@@ -502,7 +523,7 @@ public class Actor extends PathfinderMob {
 		}
 
 		// Skill 2: "欣赏女装照" — when off cooldown, accelerate & sprint toward player;
-		// within 3 blocks, force-grab player sitting on the ground for 7s + 5 debuffs + photo overlay!
+		// within 3 blocks, force-grab player sitting on the ground for 3s + 5 debuffs + photo overlay!
 		if (this.photoCooldown <= 0 && target instanceof ServerPlayer player && !player.isSpectator()) {
 			double distSq = this.distanceToSqr(player);
 			if (distSq <= PHOTO_GRAB_RADIUS * PHOTO_GRAB_RADIUS) {
@@ -531,7 +552,7 @@ public class Actor extends PathfinderMob {
 			}
 		}
 
-		// Skill 1: "流小珍珠" — 30s cooldown, swirl water particles, rise 8 floating water orbs,
+		// Skill 1: "流小珍珠" — 15s cooldown, swirl water particles, rise 8 floating water orbs,
 		// pause 1s, then launch at Ghast-fireball speed for 6 damage + 2s Freezing!
 		if (this.pearlCooldown <= 0 && this.distanceToSqr(target) <= 32.0D * 32.0D) {
 			this.pearlCooldown = PEARL_COOLDOWN_TICKS;
@@ -539,7 +560,7 @@ public class Actor extends PathfinderMob {
 			for (ServerPlayer viewer : level.players()) {
 				if (this.distanceToSqr(viewer) <= 48.0D * 48.0D) {
 					viewer.sendSystemMessage(
-						Component.literal("<茗猫> 流小珍珠！").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
+						Component.literal("<茗猫> " + PEARL_SKILL_DIALOGUE).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
 					);
 				}
 			}
@@ -552,6 +573,9 @@ public class Actor extends PathfinderMob {
 		this.photoHoldTicks = PHOTO_HOLD_DURATION_TICKS;
 		this.photoVictim = player.getUUID();
 		this.removeEffect(MobEffects.SPEED);
+		this.xxa = 0.0F;
+		this.zza = 0.0F;
+		this.setJumping(false);
 		this.getNavigation().stop();
 		this.setDeltaMovement(0.0D, Math.min(0.0D, this.getDeltaMovement().y), 0.0D);
 
@@ -574,7 +598,7 @@ public class Actor extends PathfinderMob {
 			player.startRiding(seat, true, false);
 		}
 
-		// Apply all 5 debuffs for 7 seconds (140 ticks): Blindness, Nausea, Slowness, Poison, Freezing!
+		// Apply all 5 debuffs for 3 seconds (60 ticks): Blindness, Nausea, Slowness, Poison, Freezing!
 		player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, PHOTO_HOLD_DURATION_TICKS, 0));
 		player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, PHOTO_HOLD_DURATION_TICKS, 1));
 		player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, PHOTO_HOLD_DURATION_TICKS, 4));
@@ -582,12 +606,16 @@ public class Actor extends PathfinderMob {
 		player.addEffect(new MobEffectInstance(MobEffects.FREEZING, PHOTO_HOLD_DURATION_TICKS, 0));
 		player.setTicksFrozen(Math.max(player.getTicksFrozen(), PHOTO_HOLD_DURATION_TICKS));
 
-		// Trigger 7-second HUD photo display on the captured player's client!
+		// Trigger 3-second HUD photo display on the captured player's client!
 		ServerPlayNetworking.send(player, new MingMaoPhotoPayload(PHOTO_HOLD_DURATION_TICKS));
 
-		player.sendSystemMessage(
-			Component.literal("<茗猫> 坐好！给我好好欣赏女装照！").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
-		);
+		for (ServerPlayer viewer : level.players()) {
+			if (viewer == player || this.distanceToSqr(viewer) <= 48.0D * 48.0D) {
+				viewer.sendSystemMessage(
+					Component.literal("<茗猫> " + PHOTO_SKILL_DIALOGUE).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+				);
+			}
+		}
 		level.playSound(
 			null,
 			this.getX(),

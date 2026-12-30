@@ -183,7 +183,7 @@ public final class Restaurant67Placer {
 			BlockPos searchCenter = foundPos;
 			@Nullable
 			StructureStart start = structHolder
-				.map(h -> level.structureManager().getStructureAt(foundPos, h.value()))
+				.map(h -> level.getChunk(centerChunk.x(), centerChunk.z()).getStartForStructure(h.value()))
 				.orElse(null);
 			boolean hasValidStart = start != null && !start.getPieces().isEmpty();
 			if (hasValidStart) {
@@ -275,6 +275,7 @@ public final class Restaurant67Placer {
 		for (int dx : new int[]{-10, 10}) {
 			for (int dz : new int[]{-10, 10}) {
 				BlockPos platePos = center.offset(dx, 1, dz);
+				level.getChunk(platePos.getX() >> 4, platePos.getZ() >> 4);
 				level.setBlockAndUpdate(platePos, Bistro.CURRY.defaultBlockState());
 			}
 		}

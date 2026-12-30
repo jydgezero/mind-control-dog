@@ -55,12 +55,25 @@ public final class DiningClient implements ClientModInitializer {
 			MingMaoPhotoPayload.TYPE,
 			(payload, context) -> context.client().execute(() -> MingMaoPhotoOverlay.show(payload.durationTicks()))
 		);
+		ClientPlayNetworking.registerGlobalReceiver(
+			DomainTimerPayload.TYPE,
+			(payload, context) -> context.client().execute(() ->
+				DomainTimerOverlay.update(payload.active(), payload.secondsLeft(), payload.remainingCurry())
+			)
+		);
+		HudElementRegistry.addLast(
+			MindControlDogMod.id("domain_67_timer_overlay"),
+			DomainTimerOverlay::render
+		);
 		HudElementRegistry.addLast(
 			MindControlDogMod.id("ming_mao_photo_overlay"),
 			MingMaoPhotoOverlay::render
 		);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> MingMaoPhotoOverlay.clientTick());
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> MingMaoPhotoOverlay.clear());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			MingMaoPhotoOverlay.clear();
+			DomainTimerOverlay.clear();
+		});
 	}
 
 	static final class WaterPearlState extends EntityRenderState {

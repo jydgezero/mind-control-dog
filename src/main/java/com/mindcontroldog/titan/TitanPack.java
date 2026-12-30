@@ -5,8 +5,12 @@ import com.mindcontroldog.registry.ModItems;
 import java.util.List;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -94,7 +98,8 @@ public final class TitanPack implements ModInitializer {
                                     Component.translatable("titan.bind"),
                                     Component.translatable("titan.blink"),
                                     Component.translatable("titan.mind"),
-                                    Component.translatable("titan.soul")
+                                    Component.translatable("titan.soul"),
+                                    Component.translatable("titan.menu.hint")
                             )))
                             .attributes(
                                     ItemAttributeModifiers.builder()
@@ -156,13 +161,22 @@ public final class TitanPack implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        PayloadTypeRegistry.serverboundPlay().register(GauntletModePayload.Select.TYPE, GauntletModePayload.Select.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(GauntletModePayload.Sync.TYPE, GauntletModePayload.Sync.STREAM_CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(GauntletModePayload.Select.TYPE, (payload, context) ->
+                context.server().execute(() -> Gauntlet.setSelectedSkill(context.player(), payload.skillId()))
+        );
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            GauntletSkill skill = Gauntlet.getSelectedSkill(handler.player.getUUID());
+            sender.sendPacket(new GauntletModePayload.Sync(skill.id()));
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Gauntlet.clearPlayer(handler.player.getUUID()));
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> Gauntlet.clearAll());
+
         ServerTickEvents.END_LEVEL_TICK.register(RealityCage::tick);
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
-            if (player.isSpectator() || !(entity instanceof LivingEntity living)) {
+            if (player.isSpectator() || hand != InteractionHand.MAIN_HAND || !(entity instanceof LivingEntity living)) {
                 return InteractionResult.PASS;
-            }
-            if (player.getItemInHand(hand).isEmpty() && player.getOffhandItem().getItem() == GAUNTLET) {
-                hand = InteractionHand.OFF_HAND;
             }
             if (player.getItemInHand(hand).getItem() != GAUNTLET) {
                 return InteractionResult.PASS;

@@ -3,6 +3,7 @@ package com.mindcontroldog.registry;
 import com.mindcontroldog.MindControlDogMod;
 import com.mindcontroldog.item.GaokaoPaperItem;
 import com.mindcontroldog.item.GjnCabinItem;
+import com.mindcontroldog.item.LawyerLetterItem;
 import com.mindcontroldog.item.LingguangPromptNoteItem;
 import com.mindcontroldog.item.MindControlDeviceItem;
 import com.mindcontroldog.item.RedSausageItem;
@@ -73,6 +74,10 @@ public final class ModItems {
 	public static final Identifier LINGGUANG_PROMPT_NOTE_ID = MindControlDogMod.id("lingguang_prompt_note");
 	public static final ResourceKey<Item> LINGGUANG_PROMPT_NOTE_KEY =
 		ResourceKey.create(Registries.ITEM, LINGGUANG_PROMPT_NOTE_ID);
+
+	public static final Identifier LAWYER_LETTER_ID = MindControlDogMod.id("lawyer_letter");
+	public static final ResourceKey<Item> LAWYER_LETTER_KEY =
+		ResourceKey.create(Registries.ITEM, LAWYER_LETTER_ID);
 
 	public static final Identifier MIND_CONTROL_DOG_SPAWN_EGG_ID = MindControlDogMod.id("mind_control_dog_spawn_egg");
 	public static final ResourceKey<Item> MIND_CONTROL_DOG_SPAWN_EGG_KEY =
@@ -257,6 +262,17 @@ public final class ModItems {
 		)
 	);
 
+	public static final Item LAWYER_LETTER = Registry.register(
+		BuiltInRegistries.ITEM,
+		LAWYER_LETTER_ID,
+		new LawyerLetterItem(
+			new Item.Properties()
+				.setId(LAWYER_LETTER_KEY)
+				.stacksTo(64)
+				.rarity(Rarity.RARE)
+		)
+	);
+
 	public static final Item MIND_CONTROL_DOG_SPAWN_EGG = Registry.register(
 		BuiltInRegistries.ITEM,
 		MIND_CONTROL_DOG_SPAWN_EGG_ID,
@@ -352,6 +368,7 @@ public final class ModItems {
 				output.accept(GAOKAO_PAPER);
 				output.accept(GJN_CABIN);
 				output.accept(LINGGUANG_PROMPT_NOTE);
+				output.accept(LAWYER_LETTER);
 				output.accept(MIND_CONTROL_DOG_SPAWN_EGG);
 				output.accept(TAN_ZHAN_SPAWN_EGG);
 				output.accept(ZHANG_CHENYU_SPAWN_EGG);
@@ -372,6 +389,7 @@ public final class ModItems {
 				entries.accept(MIND_CONTROL_DEVICE);
 				entries.accept(GJN_CABIN);
 				entries.accept(LINGGUANG_PROMPT_NOTE);
+				entries.accept(LAWYER_LETTER);
 			});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT)
 			.register(entries -> entries.accept(MIND_CONTROL_DEVICE));
@@ -386,6 +404,7 @@ public final class ModItems {
 				entries.accept(HUMANITY);
 				entries.accept(GAOKAO_PAPER);
 				entries.accept(LINGGUANG_PROMPT_NOTE);
+				entries.accept(LAWYER_LETTER);
 			});
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
 			.register(entries -> {

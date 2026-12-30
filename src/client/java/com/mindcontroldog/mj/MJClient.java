@@ -3,21 +3,216 @@ package com.mindcontroldog.mj;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import com.google.gson.Gson;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.*;
 import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.*;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import static com.mindcontroldog.MindControlDogMod.id;
 
 public final class MJClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
         EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, MJPack.TYPE, Renderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, MJPack.HOOK, GrappleHookRenderer::new);
+        ClientPlayNetworking.registerGlobalReceiver(
+            MJGrapplePayload.Sync.TYPE,
+            (payload, context) -> context.client().execute(() ->
+                MJClientGrapple.onServerSync(payload.active(), payload.cooldownTicks())
+            )
+        );
+        ClientTickEvents.END_CLIENT_TICK.register(MJClientGrapple::clientTick);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> MJClientGrapple.clear());
+        HudElementRegistry.addLast(id("mj_grapple_hud"), MJClientGrapple::renderHud);
     }
+
+    static final class HookState extends EntityRenderState {
+        Vec3 handOffset = Vec3.ZERO;
+        boolean hasOwner;
+    }
+
+    static final class SilkStrandModel extends EntityModel<HookState> {
+        SilkStrandModel() {
+            super(createMesh());
+        }
+
+        private static ModelPart createMesh() {
+            MeshDefinition mesh = new MeshDefinition();
+            mesh.getRoot().addOrReplaceChild(
+                "rod",
+                CubeListBuilder.create().texOffs(0, 0).addBox(-0.38F, 0.0F, -0.38F, 0.76F, 16.0F, 0.76F),
+                PartPose.ZERO
+            );
+            return LayerDefinition.create(mesh, 512, 512).bakeRoot();
+        }
+    }
+
+    static final class SilkKnotModel extends EntityModel<HookState> {
+        SilkKnotModel() {
+            super(createMesh());
+        }
+
+        private static ModelPart createMesh() {
+            MeshDefinition mesh = new MeshDefinition();
+            mesh.getRoot().addOrReplaceChild(
+                "knot",
+                CubeListBuilder.create().texOffs(0, 0).addBox(-1.4F, -1.4F, -1.4F, 2.8F, 2.8F, 2.8F),
+                PartPose.ZERO
+            );
+            return LayerDefinition.create(mesh, 512, 512).bakeRoot();
+        }
+    }
+
+    static final class GrappleHookRenderer extends EntityRenderer<MJGrappleHookEntity, HookState> {
+        private static final Identifier SILK_TEXTURE = id("textures/entity/mj.png");
+        private final SilkStrandModel strandModel = new SilkStrandModel();
+        private final SilkKnotModel knotModel = new SilkKnotModel();
+
+        GrappleHookRenderer(EntityRendererProvider.Context ctx) {
+            super(ctx);
+        }
+
+        @Override
+        public HookState createRenderState() {
+            return new HookState();
+        }
+
+        @Override
+        public boolean shouldRender(MJGrappleHookEntity entity, Frustum frustum, double x, double y, double z, float partialTick) {
+            return true;
+        }
+
+        @Override
+        protected boolean affectedByCulling(MJGrappleHookEntity entity) {
+            return false;
+        }
+
+        @Override
+        public void extractRenderState(MJGrappleHookEntity entity, HookState state, float partialTick) {
+            super.extractRenderState(entity, state, partialTick);
+            Entity owner = entity.level().getEntity(entity.getOwnerEntityId());
+            if (!(owner instanceof Player player)) {
+                state.hasOwner = false;
+                state.handOffset = Vec3.ZERO;
+                return;
+            }
+            state.hasOwner = true;
+            Vec3 hookPos = entity.getPosition(partialTick);
+            Vec3 handPos = computePlayerHandWorldPos(player, partialTick);
+            state.handOffset = handPos.subtract(hookPos);
+        }
+
+        private static Vec3 computePlayerHandWorldPos(Player player, float partialTick) {
+            Minecraft mc = Minecraft.getInstance();
+            int side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+            if (player == mc.player && mc.options.getCameraType().isFirstPerson()) {
+                Vec3 eye = player.getEyePosition(partialTick);
+                Vec3 forward = player.getViewVector(partialTick);
+                Vec3 right = forward.cross(new Vec3(0.0D, 1.0D, 0.0D));
+                if (right.lengthSqr() < 1.0E-4D) {
+                    right = new Vec3(1.0D, 0.0D, 0.0D);
+                } else {
+                    right = right.normalize();
+                }
+                Vec3 up = right.cross(forward).normalize();
+                return eye
+                    .add(forward.scale(0.55D))
+                    .add(right.scale(side * 0.34D))
+                    .add(up.scale(-0.14D));
+            }
+            // Third-person raised MJ swing arm tip position
+            float bodyYaw = Mth.lerp(partialTick, player.yBodyRotO, player.yBodyRot) * ((float) Math.PI / 180.0F);
+            double sin = Math.sin(bodyYaw);
+            double cos = Math.cos(bodyYaw);
+            double px = Mth.lerp(partialTick, player.xo, player.getX());
+            double py = Mth.lerp(partialTick, player.yo, player.getY());
+            double pz = Mth.lerp(partialTick, player.zo, player.getZ());
+            double sideOff = side * 0.38D;
+            double fwdOff = 0.42D;
+            return new Vec3(
+                px - cos * sideOff - sin * fwdOff,
+                py + player.getBbHeight() * 1.05D,
+                pz - sin * sideOff + cos * fwdOff
+            );
+        }
+
+        @Override
+        public void submit(
+            HookState state,
+            PoseStack poseStack,
+            SubmitNodeCollector collector,
+            CameraRenderState camera
+        ) {
+            if (!state.hasOwner) {
+                return;
+            }
+            // Draw small white spider-web anchor knot at the grapple point
+            poseStack.pushPose();
+            collector.submitModel(
+                this.knotModel,
+                state,
+                poseStack,
+                RenderTypes.entityCutout(SILK_TEXTURE),
+                LightCoordsUtil.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY,
+                -1,
+                null,
+                0
+            );
+            poseStack.popPose();
+
+            // Draw taut 3D white spider-silk strand from anchor (0,0,0) straight to the player's glove
+            double dx = state.handOffset.x;
+            double dy = state.handOffset.y;
+            double dz = state.handOffset.z;
+            float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (len > 0.05F) {
+                poseStack.pushPose();
+                Quaternionf rot = new Quaternionf().rotationTo(
+                    new Vector3f(0.0F, 1.0F, 0.0F),
+                    new Vector3f((float) dx / len, (float) dy / len, (float) dz / len)
+                );
+                poseStack.rotate(rot);
+                poseStack.scale(1.0F, len, 1.0F);
+                collector.submitModel(
+                    this.strandModel,
+                    state,
+                    poseStack,
+                    RenderTypes.entityCutout(SILK_TEXTURE),
+                    LightCoordsUtil.FULL_BRIGHT,
+                    OverlayTexture.NO_OVERLAY,
+                    -1,
+                    null,
+                    0
+                );
+                poseStack.popPose();
+            }
+            super.submit(state, poseStack, collector, camera);
+        }
+    }
+
     static final class State extends LivingEntityRenderState {
         int action, meals;
         float time;

@@ -1,6 +1,8 @@
 package com.mindcontroldog.mixin.client;
 
 import com.mindcontroldog.item.RedSausageItem;
+import com.mindcontroldog.mj.MJClientGrapple;
+import com.mindcontroldog.mj.MJPack;
 import com.mindcontroldog.registry.ModItems;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -17,8 +19,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Animates the Red Sausage ("红肠") bobbing smoothly up and down in first-person
- * whenever the player holds right-click to shake it.
+ * Animates first-person custom item poses:
+ * 1. Red Sausage ("红肠") bobbing smoothly up and down while holding right-click.
+ * 2. MJ's Dominant Hand ("MJ的惯用手") extending forward & upward in MJ's silk-swing pose while grappling.
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class FirstPersonHandsAndItemsRendererMixin {
@@ -30,7 +33,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin {
 			ordinal = 1
 		)
 	)
-	private void mindcontroldog$applyRedSausageShake(
+	private void mindcontroldog$applyCustomFirstPersonAnim(
 		PlayerRenderState playerState,
 		FirstPersonHandsAndItemsRenderState handState,
 		float partialTick,
@@ -44,6 +47,14 @@ public abstract class FirstPersonHandsAndItemsRendererMixin {
 		int light,
 		CallbackInfo ci
 	) {
+		if (stack.is(MJPack.HAND) && hand == InteractionHand.MAIN_HAND && MJClientGrapple.isLocalPlayerGrappling()) {
+			float age = playerState.avatarRenderState != null ? playerState.avatarRenderState.ageInTicks : 0.0F;
+			float pulse = Mth.sin((age + partialTick) * 0.85F) * 0.012F;
+			poseStack.translate(0.0F, 0.14F + pulse, -0.18F);
+			poseStack.rotateDegrees(Axis.XP, 34.0F);
+			poseStack.rotateDegrees(Axis.ZP, -8.0F);
+			return;
+		}
 		if (!stack.is(ModItems.RED_SAUSAGE)) {
 			return;
 		}

@@ -5,6 +5,9 @@ import com.mindcontroldog.bistro.MJMeals;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.*;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityType;
 import net.minecraft.core.Registry;
 import net.minecraft.core.dispenser.DispenseBehaviorIds;
@@ -20,6 +23,10 @@ public final class MJPack implements ModInitializer {
         FabricEntityType.Builder.<MJ>createMob(MJ::new, MobCategory.CREATURE, b -> b.defaultAttributes(MJ::attributes))
             .sized(1.05f, 2.08f).eyeHeight(1.83f).clientTrackingRange(12)
             .build(ResourceKey.create(Registries.ENTITY_TYPE, id("mj"))));
+    public static final EntityType<MJGrappleHookEntity> HOOK = Registry.register(BuiltInRegistries.ENTITY_TYPE, id("mj_grapple_hook"),
+        EntityType.Builder.of(MJGrappleHookEntity::new, MobCategory.MISC)
+            .sized(0.25f, 0.25f).clientTrackingRange(12).updateInterval(1).noSave().noSummon()
+            .build(ResourceKey.create(Registries.ENTITY_TYPE, id("mj_grapple_hook"))));
     private static Item.Properties props(String name) {
         return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id(name)));
     }
@@ -31,6 +38,16 @@ public final class MJPack implements ModInitializer {
         SoundEvent.createVariableRangeEvent(id("mj_kungfu")));
 
     @Override public void onInitialize() {
+        PayloadTypeRegistry.serverboundPlay().register(MJGrapplePayload.Action.TYPE, MJGrapplePayload.Action.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MJGrapplePayload.Sync.TYPE, MJGrapplePayload.Sync.STREAM_CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(MJGrapplePayload.Action.TYPE, (payload, context) ->
+            context.server().execute(() -> MJGrappleManager.handleAction(context.player(), payload.holding()))
+        );
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+            MJGrappleManager.clearPlayer(handler.player.getUUID())
+        );
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> MJGrappleManager.clearAll());
+
         CreativeModeTabEvents.modifyOutputEvent(ModItems.MIND_CONTROL_DOG_TAB_KEY).register(e -> {
             e.accept(EGG);
             e.accept(HAND);
@@ -42,6 +59,7 @@ public final class MJPack implements ModInitializer {
             MJMeals.spawn(level);
             WebShooter.tick(level);
             FleetingBlocks.tick(level);
+            MJGrappleManager.tick(level);
         });
     }
 }

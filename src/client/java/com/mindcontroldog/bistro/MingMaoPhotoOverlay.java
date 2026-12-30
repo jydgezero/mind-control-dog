@@ -9,7 +9,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Full-screen HUD overlay rendering Ming Mao's uploaded photo (`ming_mao_dress_photo.png`)
- * directly in front of the player for 7 seconds during Skill 2 ("欣赏女装照").
+ * directly in front of the player for 3 seconds during Skill 2 ("欣赏女装照").
  * Registered last on HudElementRegistry so it stays vividly visible above Blindness/Nausea fog.
  */
 public final class MingMaoPhotoOverlay {

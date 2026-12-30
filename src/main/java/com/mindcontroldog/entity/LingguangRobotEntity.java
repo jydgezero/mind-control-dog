@@ -524,6 +524,12 @@ public class LingguangRobotEntity extends PathfinderMob {
 	}
 
 	@Override
+	protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean causedByPlayer) {
+		super.dropCustomDeathLoot(level, source, causedByPlayer);
+		this.spawnAtLocation(level, new ItemStack(ModItems.LAWYER_LETTER));
+	}
+
+	@Override
 	public boolean removeWhenFarAway(double distanceToClosestPlayer) {
 		return false;
 	}
