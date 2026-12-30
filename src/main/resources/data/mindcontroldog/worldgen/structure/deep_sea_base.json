@@ -1,0 +1,7 @@
+{
+  "type": "mindcontroldog:deep_sea_base",
+  "biomes": "#minecraft:is_deep_ocean",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

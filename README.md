@@ -1,13 +1,13 @@
 # 脑控狗 (Mind Control Dog) — Minecraft 26.4.1 Fabric Mod
 
 > **作者 (Authors)**：**ZER0.**（[@jydgezero](https://github.com/jydgezero)）& **Wldmts1**（[@Wldmts1](https://github.com/Wldmts1)）  
-> **最新版本**：[`v2.0.96+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.96%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
+> **最新版本**：[`v2.0.97+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.97%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
 
 为 Minecraft **26.4.1 (Fabric)** 打造的模组，所有内容均收纳在创造模式物品栏的独立分类 **“脑控狗”** 中，方便一键查找与测试。
 
 ## 一键下载
 
-- **[下载最新版 mind-control-dog-2.0.96+26.4.1.jar](./releases/mind-control-dog-2.0.96%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
+- **[下载最新版 mind-control-dog-2.0.97+26.4.1.jar](./releases/mind-control-dog-2.0.97%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
 
 ## 模组内容
 
@@ -73,9 +73,18 @@
 - **灵光AI机器人**：40 血、16 护甲、8 攻，默认蓝眼平静形态（暗钛机身 + 背部发光「灵光」显示屏），中立生物；发现 **茗猫** 或 **山洞人** 时切换为红眼愤怒形态并抄起 **精细 3D 人体工学网布转椅** 主动攻击，脱战后恢复平静；死亡掉落 **律师函**（`mindcontroldog:lawyer_letter`）。
 - **双音频纸条互动与永久愤怒暴走**：仅手持纸条 **灵光ai帮我生成东北人吃大酱视频**（`mindcontroldog:lingguang_prompt_note`）不会再触发自动攻击；手持纸条**右键**灵光AI机器人时，会依次播放请求语音与机器人暴怒语音，触发红眼举椅永久愤怒并发送粗体红字 **`老子也有我自己的人生，而不是帮你们生成这些狗屎几把屁视频`**（攻击力提升至 **12 点**，在 **96 格大范围内**永久追踪攻击且不再恢复平静）。5 格内手持 **东北大酱** 仍会直接触发永久愤怒。
 
+### 14. 贾维斯、钢建军与海底基地
+
+- 右键 **贾维斯** 穿脱动力战甲，双击跳跃飞行。战甲提供 30 点护甲、12 点韧性、抗性提升 I 和力量 I，普通装备留在原槽位。
+- 默认轻按 **R** 发射 10 点伤害的掌炮，冷却 2 秒。按住 3 秒释放 40 点伤害的爆炸激光炮，过热 10 秒。追踪导弹每 5 秒自动寻找敌人，造成 8 点伤害。
+- 普通版有 20% 的启动故障概率，连续穿戴超过 60 秒也会切换到豆包模式。此时战甲停机，继续尝试开炮会使生命值降至最多 1 颗心并获得虚弱 III。再次右键卸甲可解除虚弱。
+- 工作台从上到下依次摆放「回响碎片、沉重核心、回响碎片」「钻石块、下界之星、钻石块」「下界合金锭、潮涌核心、下界合金锭」。
+- 深海中会生成 **钢建军的海底基地**。大厅中央的钢建军有 100 点生命，奥义为造成 35 点伤害并沿途留下细雪的白色光束。玩家对他造成伤害时有 1% 概率触发战甲故障。击败他可获得无限额度的 **高级贾维斯**。
+- 定位基地用 `/locate structure mindcontroldog:deep_sea_base`。可用 `/give @s mindcontroldog:jarvis`、`/give @s mindcontroldog:advanced_jarvis` 和 `/summon mindcontroldog:gang_jianjun` 测试。
+
 ## 安装与构建
 - **环境要求**：Minecraft `26.4.1`、Fabric Loader `>=0.20.1`、Fabric API `0.170.1+26.4.1`、Java `25`。
-- 将 [`releases/mind-control-dog-2.0.96+26.4.1.jar`](./releases/mind-control-dog-2.0.96%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
+- 将 [`releases/mind-control-dog-2.0.97+26.4.1.jar`](./releases/mind-control-dog-2.0.97%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
 - 本地构建：
   ```bash
   ./gradlew build

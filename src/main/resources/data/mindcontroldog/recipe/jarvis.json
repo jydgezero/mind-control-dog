@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "EHE",
+    "DND",
+    "ICI"
+  ],
+  "key": {
+    "E": "minecraft:echo_shard",
+    "H": "minecraft:heavy_core",
+    "D": "minecraft:diamond_block",
+    "N": "minecraft:nether_star",
+    "I": "minecraft:netherite_ingot",
+    "C": "minecraft:conduit"
+  },
+  "result": {
+    "id": "mindcontroldog:jarvis",
+    "count": 1
+  }
+}

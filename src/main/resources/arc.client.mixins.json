@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.mindcontroldog.arc.mix",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ArcAvatar"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

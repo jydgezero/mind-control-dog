@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 26,
+    "separation": 10,
+    "salt": 84720345
+  },
+  "structures": [
+    {
+      "structure": "mindcontroldog:deep_sea_base",
+      "weight": 1
+    }
+  ]
+}

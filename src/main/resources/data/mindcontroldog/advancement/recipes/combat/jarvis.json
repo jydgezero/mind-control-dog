@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "core": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:heavy_core"
+          }
+        ]
+      }
+    },
+    "recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "mindcontroldog:jarvis"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "core",
+      "recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "mindcontroldog:jarvis"
+    ]
+  }
+}

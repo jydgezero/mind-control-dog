@@ -3,7 +3,7 @@
 	"id": "mindcontroldog",
 	"version": "${version}",
 	"name": "脑控狗 (Mind Control Dog)",
-	"description": "添加生物“熊喵喵”、“脑控狗”、“谈战”、“张宸宇”、“山洞人”、“异鼠”、“郭嘉宁”、“蚁人”、“67餐厅小丑”、“灵光AI机器人”，物品“施巴马”、“脑控装置”、“红肠”、“大葱卷饼”、“哈哈币”、“人性”、“火焰大剑”、“高考试卷”、“郭嘉宁小屋”、“67餐厅”、“蚁人头盔”、“灵光ai帮我生成东北人吃大酱视频”、“律师函”、“东北之杖”，以及功能方块“华硕天选壁垒7pro”、“4060低配台式主机”、“显示器”。 新增67餐厅、杨宇杰、茗猫和汪警卫、刀盾狗和刀盾装备、灭建国与无限手套（支持Alt技能菜单）、云音响与随身云音响、郭嘉宁的小屋结构及灭建国独立维度「霸道」。 新增 MJ、蛛网射手手套（支持左键蛛丝牵引）与 67 餐厅帮吃机制。",
+	"description": "添加生物“熊喵喵”、“脑控狗”、“谈战”、“张宸宇”、“山洞人”、“异鼠”、“郭嘉宁”、“蚁人”、“67餐厅小丑”、“灵光AI机器人”，物品“施巴马”、“脑控装置”、“红肠”、“大葱卷饼”、“哈哈币”、“人性”、“火焰大剑”、“高考试卷”、“郭嘉宁小屋”、“67餐厅”、“蚁人头盔”、“灵光ai帮我生成东北人吃大酱视频”、“律师函”、“东北之杖”，以及功能方块“华硕天选壁垒7pro”、“4060低配台式主机”、“显示器”。 新增67餐厅、杨宇杰、茗猫和汪警卫、刀盾狗和刀盾装备、灭建国与无限手套（支持Alt技能菜单）、云音响与随身云音响、郭嘉宁的小屋结构及灭建国独立维度「霸道」。 新增 MJ、蛛网射手手套（支持左键蛛丝牵引）与 67 餐厅帮吃机制。 新增贾维斯动力战甲、钢建军和海底基地。",
 	"authors": [
 		"ZER0.&Wldmts1"
 	],
@@ -19,7 +19,8 @@
 			"com.mindcontroldog.titan.TitanPack",
 			"com.mindcontroldog.cloudspeaker.CloudSpeakerPack",
 			"com.mindcontroldog.ant.AntPack",
-			"com.mindcontroldog.mj.MJPack"
+			"com.mindcontroldog.mj.MJPack",
+			"com.mindcontroldog.arc.ArcPack"
 		],
 		"client": [
 			"com.mindcontroldog.client.MindControlDogClient",
@@ -29,7 +30,8 @@
 			"com.mindcontroldog.titan.TitanClient",
 			"com.mindcontroldog.cloudspeaker.client.CloudSpeakerClient",
 			"com.mindcontroldog.ant.AntClient",
-			"com.mindcontroldog.mj.MJClient"
+			"com.mindcontroldog.mj.MJClient",
+			"com.mindcontroldog.arc.ArcClient"
 		]
 	},
 	"mixins": [
@@ -43,7 +45,11 @@
 		"gems.mixins.json",
 		"ice_sound.mixins.json",
 		"ant.mixins.json",
-		"mj.mixins.json"
+		"mj.mixins.json",
+		{
+			"config": "arc.client.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
