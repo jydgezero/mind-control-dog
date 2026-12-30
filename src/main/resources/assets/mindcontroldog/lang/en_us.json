@@ -199,5 +199,14 @@
   "ant.size.1": "Size · Small",
   "ant.size.2": "Size · Normal",
   "ant.size.3": "Size · Large",
-  "ant.size.4": "Size · Giant"
+  "ant.size.4": "Size · Giant",
+  "entity.mindcontroldog.clown_67": "67 Restaurant Clown",
+  "item.mindcontroldog.clown_67_spawn_egg": "67 Restaurant Clown Spawn Egg",
+  "item.mindcontroldog.restaurant_67": "67 Restaurant",
+  "tooltip.mindcontroldog.restaurant_67.use": "Right-click ground to generate the 67 Restaurant structure",
+  "message.mindcontroldog.restaurant_67.placed": "67 Restaurant generated!",
+  "message.mindcontroldog.restaurant_67.failed": "Failed to load the 67 Restaurant structure template!",
+  "message.mindcontroldog.domain_67.reminder": "[Domain Expansion: 67 Restaurant] Eat every plate of curry on the tables within 120 seconds, or the 67 Restaurant Chef will summon Wang Guards to attack you!",
+  "message.mindcontroldog.domain_67.cleared": "[67 Restaurant Domain] All curry plates eaten! The 67 Restaurant Chef's buffs have been removed!",
+  "message.mindcontroldog.domain_67.timeout": "[67 Restaurant Domain] Time's up! You failed to finish all curry plates — the 67 Restaurant Chef summons Wang Guards!"
 }

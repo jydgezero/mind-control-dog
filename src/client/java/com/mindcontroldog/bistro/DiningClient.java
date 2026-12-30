@@ -35,6 +35,30 @@ public final class DiningClient implements ClientModInitializer {
 				EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, type, ctx -> new Human(ctx, id));
 			}
 		});
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Bistro.CLOWN, ClownRenderer::new);
+	}
+
+	static class ClownRenderer extends HumanoidMobRenderer<Clown67Entity, HumanoidRenderState, Person> {
+		private static final Identifier CHEF_SKIN = MindControlDogMod.id("textures/entity/chef_67.png");
+
+		ClownRenderer(EntityRendererProvider.Context ctx) {
+			super(ctx, new Person("chef_67"), 0.5F);
+		}
+
+		@Override
+		public HumanoidRenderState createRenderState() {
+			return new HumanoidRenderState();
+		}
+
+		@Override
+		public Identifier getTextureLocation(HumanoidRenderState state) {
+			return CHEF_SKIN;
+		}
+
+		@Override
+		protected void scale(HumanoidRenderState state, PoseStack poseStack) {
+			poseStack.scale(1.03F, 1.03F, 1.03F);
+		}
 	}
 
 	static class Human extends HumanoidMobRenderer<Actor, HumanoidRenderState, Person> {

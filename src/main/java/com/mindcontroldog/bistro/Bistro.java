@@ -8,6 +8,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityType;
 import net.minecraft.core.BlockPos;
@@ -70,6 +71,26 @@ public final class Bistro implements ModInitializer {
 	public static final EntityType<Actor> DOG = actor("poodle", 40.0D, 7.0D, 0.45D, 0.74F, 1.16F);
 	public static final EntityType<Actor> BOSS = actor("ming_mao", 200.0D, 10.0D, 0.3D, 0.78F, 2.2F);
 
+	public static final EntityType<Clown67Entity> CLOWN = Registry.register(
+		BuiltInRegistries.ENTITY_TYPE,
+		MindControlDogMod.id("clown_67"),
+		FabricEntityType.Builder.createMob(
+			Clown67Entity::new,
+			MobCategory.CREATURE,
+			mob -> mob.defaultAttributes(Clown67Entity::createAttributes)
+				.spawnPlacement(
+					SpawnPlacementTypes.ON_GROUND,
+					Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+					(t, level, reason, pos, rng) -> level.getBlockState(pos.below()).isSolid()
+						&& level.getFluidState(pos).isEmpty()
+				)
+		)
+			.sized(0.93F, 1.99F)
+			.eyeHeight(1.99F * 0.86F)
+			.clientTrackingRange(10)
+			.build(ResourceKey.create(Registries.ENTITY_TYPE, MindControlDogMod.id("clown_67")))
+	);
+
 	public static final Item OIL = item("motor_oil", new Item(props("motor_oil")));
 	public static final Item RICE = item("purple_curry", new Meal("purple_curry", false));
 	public static final Item SAUCE = item("soy_paste", new Meal("soy_paste", true));
@@ -128,6 +149,11 @@ public final class Bistro implements ModInitializer {
 			return InteractionResult.SUCCESS;
 		}
 	});
+
+	public static final Item RESTAURANT_ITEM = item(
+		"restaurant_67",
+		new Restaurant67Item(props("restaurant_67").stacksTo(16).rarity(Rarity.RARE))
+	);
 
 	public static final Block PLATE = plate("empty_plate", false);
 	public static final Block CURRY = plate("plated_curry", true);
@@ -265,6 +291,10 @@ public final class Bistro implements ModInitializer {
 			String eggId = id + "_spawn_egg";
 			item(eggId, new SpawnEggItem(props(eggId).spawns(type).dispensed(DispenseBehaviorIds.SPAWN_EGG)));
 		});
+		item(
+			"clown_67_spawn_egg",
+			new SpawnEggItem(props("clown_67_spawn_egg").spawns(CLOWN).dispensed(DispenseBehaviorIds.SPAWN_EGG))
+		);
 		CreativeModeTabEvents.modifyOutputEvent(ModItems.MIND_CONTROL_DOG_TAB_KEY)
 			.register(output -> items.values().forEach(output::accept));
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS)
@@ -273,6 +303,8 @@ public final class Bistro implements ModInitializer {
 					output.accept(item);
 				}
 			}));
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
+			.register(output -> output.accept(RESTAURANT_ITEM));
 		BiomeModifications.addSpawn(
 			BiomeSelectors.includeByKey(Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS),
 			MobCategory.CREATURE,
@@ -292,6 +324,8 @@ public final class Bistro implements ModInitializer {
 		ServerTickEvents.END_LEVEL_TICK.register(level -> {
 			Dining.tick(level);
 			Trail.get(level).tick(level);
+			DomainChallengeManager.tick(level);
 		});
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> DomainChallengeManager.clearAll());
 	}
 }

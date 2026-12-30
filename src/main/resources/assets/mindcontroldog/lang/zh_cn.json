@@ -199,5 +199,14 @@
   "ant.size.1": "体型 · 小",
   "ant.size.2": "体型 · 正常",
   "ant.size.3": "体型 · 大",
-  "ant.size.4": "体型 · 超大"
+  "ant.size.4": "体型 · 超大",
+  "entity.mindcontroldog.clown_67": "67餐厅小丑",
+  "item.mindcontroldog.clown_67_spawn_egg": "67餐厅小丑刷怪蛋",
+  "item.mindcontroldog.restaurant_67": "67餐厅",
+  "tooltip.mindcontroldog.restaurant_67.use": "右键地面快捷生成 67餐厅 结构",
+  "message.mindcontroldog.restaurant_67.placed": "67餐厅 已生成！",
+  "message.mindcontroldog.restaurant_67.failed": "无法加载 67餐厅 结构模板！",
+  "message.mindcontroldog.domain_67.reminder": "【领域展开 · 67餐厅】你必须在 120 秒内食用完桌上的所有咖喱饭，否则 67餐厅厨师会召唤汪警卫攻击你！",
+  "message.mindcontroldog.domain_67.cleared": "【67餐厅领域】桌上的咖喱饭已全部食用完毕，67餐厅厨师身上的增益效果已去除！",
+  "message.mindcontroldog.domain_67.timeout": "【67餐厅领域】120 秒已到！未食用完桌上的所有咖喱饭，67餐厅厨师召唤汪警卫攻击你！"
 }

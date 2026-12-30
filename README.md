@@ -1,13 +1,13 @@
 # 脑控狗 (Mind Control Dog) — Minecraft 26.4.1 Fabric Mod
 
 > **作者 (Authors)**：**ZER0.**（[@jydgezero](https://github.com/jydgezero)）& **Wldmts1**（[@Wldmts1](https://github.com/Wldmts1)）  
-> **最新版本**：[`v2.0.91+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.91%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
+> **最新版本**：[`v2.0.92+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.92%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
 
 为 Minecraft **26.4.1 (Fabric)** 打造的模组，所有内容均收纳在创造模式物品栏的独立分类 **“脑控狗”** 中，方便一键查找与测试。
 
 ## 一键下载
 
-- **[下载最新版 mind-control-dog-2.0.91+26.4.1.jar](./releases/mind-control-dog-2.0.91%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
+- **[下载最新版 mind-control-dog-2.0.92+26.4.1.jar](./releases/mind-control-dog-2.0.92%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
 
 ## 模组内容
 
@@ -33,8 +33,9 @@
   - **硬汉形态**：40 血上限 + 生命恢复 I、10 点伤害。
   - **杀傻逼形态**（对已驯服熊喵喵使用岩浆块解锁）：手持 3D **火焰大剑**，14 点火焰伤害、免疫火焰但畏惧水与喷溅药水，死亡掉落 **火焰大剑**（14 攻击、自带火焰附加与火焰特效）。
 
-### 6. 67 餐厅（Bistro 模块）与异鼠 (`mindcontroldog:yi_shu`)
-- **67 餐厅**：在平原/草甸/热带草原自然生成结构 `restaurant_67`，新增 **杨宇杰、67 餐厅厨师、贵宾犬、汪警卫、茗猫（Boss）** 以及 **机油、电棍、紫薯咖喱饭、东北大酱、报警器、弗雷尔卓德最终兵器**（像素化体素 3D 模型 + 命中冰裂音效）等道具。
+### 6. 67 餐厅（Bistro 模块）、67餐厅小丑与异鼠 (`mindcontroldog:yi_shu`)
+- **67 餐厅**：在平原/草甸/热带草原自然生成结构 `restaurant_67`，并可通过物品 **67餐厅 (`mindcontroldog:restaurant_67`)** 右键快捷生成；包含 **杨宇杰、67 餐厅厨师、贵宾犬、汪警卫、茗猫（Boss）** 以及 **机油、电棍、紫薯咖喱饭、东北大酱、报警器、弗雷尔卓德最终兵器**（`512×1024` 高清贴图与 `213` 元素 3D 模型 + 命中冰裂音效）等道具。
+- **67餐厅小丑 (`mindcontroldog:clown_67`)**：中立生物，外观与 67 餐厅厨师完全一致；被玩家攻击后会主动追近，进入 `3` 格内按顺序给予 **5 秒失明 0 + 20 秒饥饿 3**、屏幕中央展示彩色粗体 **「领域展开，67餐厅」** 标题、将玩家传送至最近 67 餐厅的厨师面前（世界无该结构时原地生成）并消除自身、赋予厨师 **抗性提升 3 + 速度 2**，右侧开启 **120 秒倒计时**：限时内吃完桌上所有咖喱饭可清除厨师增益，超时则由厨师召唤汪警卫围攻玩家。
 - **异鼠**：30 血、7 护甲、1.25× 移速，会优先一次性偷光玩家身上的**哈哈币**（128×128 像素，中心 `67` 图案）；手持哈哈币可吸引异鼠并用 `64` 枚哈哈币兑换**人性**（免疫偷窃并令异鼠主动护主）。
 
 ### 7. 刀盾狗 (`mindcontroldog:blade_dog`) 与刀盾装备（Arsenal 模块）
@@ -62,7 +63,7 @@
 
 ## 安装与构建
 - **环境要求**：Minecraft `26.4.1`、Fabric Loader `>=0.20.1`、Fabric API `0.170.1+26.4.1`、Java `25`。
-- 将 [`releases/mind-control-dog-2.0.91+26.4.1.jar`](./releases/mind-control-dog-2.0.91%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
+- 将 [`releases/mind-control-dog-2.0.92+26.4.1.jar`](./releases/mind-control-dog-2.0.92%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
 - 本地构建：
   ```bash
   ./gradlew build
