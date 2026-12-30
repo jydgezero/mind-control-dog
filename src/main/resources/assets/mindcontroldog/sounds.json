@@ -10,5 +10,11 @@
     "sounds": [
       "mindcontroldog:yi_shu_laugh"
     ]
+  },
+  "mj_kungfu": {
+    "subtitle": "subtitles.mindcontroldog.mj_kungfu",
+    "sounds": [
+      "mindcontroldog:mj_kungfu"
+    ]
   }
 }

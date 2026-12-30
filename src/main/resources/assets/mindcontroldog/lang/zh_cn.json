@@ -208,5 +208,9 @@
   "message.mindcontroldog.restaurant_67.failed": "无法加载 67餐厅 结构模板！",
   "message.mindcontroldog.domain_67.reminder": "【领域展开 · 67餐厅】你必须在 120 秒内食用完桌上的所有咖喱饭，否则 67餐厅厨师会召唤汪警卫攻击你！",
   "message.mindcontroldog.domain_67.cleared": "【67餐厅领域】桌上的咖喱饭已全部食用完毕，67餐厅厨师身上的增益效果已去除！",
-  "message.mindcontroldog.domain_67.timeout": "【67餐厅领域】120 秒已到！未食用完桌上的所有咖喱饭，67餐厅厨师召唤汪警卫攻击你！"
+  "message.mindcontroldog.domain_67.timeout": "【67餐厅领域】120 秒已到！未食用完桌上的所有咖喱饭，67餐厅厨师召唤汪警卫攻击你！",
+  "entity.mindcontroldog.mj": "MJ",
+  "item.mindcontroldog.mj_spawn_egg": "MJ刷怪蛋",
+  "item.mindcontroldog.mj_hand": "MJ的惯用手",
+  "subtitles.mindcontroldog.mj_kungfu": "MJ：学功夫，练武术！"
 }

@@ -208,5 +208,9 @@
   "message.mindcontroldog.restaurant_67.failed": "Failed to load the 67 Restaurant structure template!",
   "message.mindcontroldog.domain_67.reminder": "[Domain Expansion: 67 Restaurant] Eat every plate of curry on the tables within 120 seconds, or the 67 Restaurant Chef will summon Wang Guards to attack you!",
   "message.mindcontroldog.domain_67.cleared": "[67 Restaurant Domain] All curry plates eaten! The 67 Restaurant Chef's buffs have been removed!",
-  "message.mindcontroldog.domain_67.timeout": "[67 Restaurant Domain] Time's up! You failed to finish all curry plates — the 67 Restaurant Chef summons Wang Guards!"
+  "message.mindcontroldog.domain_67.timeout": "[67 Restaurant Domain] Time's up! You failed to finish all curry plates — the 67 Restaurant Chef summons Wang Guards!",
+  "entity.mindcontroldog.mj": "MJ",
+  "item.mindcontroldog.mj_spawn_egg": "MJ Spawn Egg",
+  "item.mindcontroldog.mj_hand": "MJ's Dominant Hand",
+  "subtitles.mindcontroldog.mj_kungfu": "MJ practices kung fu"
 }

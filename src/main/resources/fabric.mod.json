@@ -3,7 +3,7 @@
 	"id": "mindcontroldog",
 	"version": "${version}",
 	"name": "脑控狗 (Mind Control Dog)",
-	"description": "添加生物“熊喵喵”、“脑控狗”、“谈战”、“张宸宇”、“山洞人”、“异鼠”、“郭嘉宁”，物品“施巴马”、“脑控装置”、“红肠”、“大葱卷饼”、“哈哈币”、“人性”、“火焰大剑”、“高考试卷”、“郭嘉宁小屋”，以及功能方块“华硕天选壁垒7pro”、“4060低配台式主机”、“显示器”。 新增67餐厅、杨宇杰、茗猫和汪警卫、刀盾狗和刀盾装备、灭建国与无限手套、云音响与随身云音响、郭嘉宁的小屋结构。 新增蚁人、蚁人头盔及灭建国独立维度「霸道」。",
+	"description": "添加生物“熊喵喵”、“脑控狗”、“谈战”、“张宸宇”、“山洞人”、“异鼠”、“郭嘉宁”、“蚁人”、“67餐厅小丑”，物品“施巴马”、“脑控装置”、“红肠”、“大葱卷饼”、“哈哈币”、“人性”、“火焰大剑”、“高考试卷”、“郭嘉宁小屋”、“67餐厅”、“蚁人头盔”，以及功能方块“华硕天选壁垒7pro”、“4060低配台式主机”、“显示器”。 新增67餐厅、杨宇杰、茗猫和汪警卫、刀盾狗和刀盾装备、灭建国与无限手套、云音响与随身云音响、郭嘉宁的小屋结构及灭建国独立维度「霸道」。 新增 MJ、蛛网射手手套与 67 餐厅帮吃机制。",
 	"authors": [
 		"ZER0.&Wldmts1"
 	],
@@ -18,7 +18,8 @@
 			"com.mindcontroldog.arsenal.Arsenal",
 			"com.mindcontroldog.titan.TitanPack",
 			"com.mindcontroldog.cloudspeaker.CloudSpeakerPack",
-			"com.mindcontroldog.ant.AntPack"
+			"com.mindcontroldog.ant.AntPack",
+			"com.mindcontroldog.mj.MJPack"
 		],
 		"client": [
 			"com.mindcontroldog.client.MindControlDogClient",
@@ -27,7 +28,8 @@
 			"com.mindcontroldog.arsenal.DogClient",
 			"com.mindcontroldog.titan.TitanClient",
 			"com.mindcontroldog.cloudspeaker.client.CloudSpeakerClient",
-			"com.mindcontroldog.ant.AntClient"
+			"com.mindcontroldog.ant.AntClient",
+			"com.mindcontroldog.mj.MJClient"
 		]
 	},
 	"mixins": [
@@ -40,7 +42,8 @@
 		"arsenal.mixins.json",
 		"gems.mixins.json",
 		"ice_sound.mixins.json",
-		"ant.mixins.json"
+		"ant.mixins.json",
+		"mj.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",

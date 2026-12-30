@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.mindcontroldog.mj.mix",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "MJBlockChanges"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
