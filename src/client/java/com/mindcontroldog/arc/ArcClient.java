@@ -1,9 +1,6 @@
 package com.mindcontroldog.arc;
 
-import com.google.gson.Gson;
 import com.mojang.blaze3d.vertex.PoseStack;
-import java.io.*;
-import java.nio.charset.StandardCharsets;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -13,7 +10,6 @@ import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.*;
-import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -115,25 +111,15 @@ public final class ArcClient implements ClientModInitializer {
             s.speedValue=1;
         }
     }
-    record Part(String name,float x,float y,float[][] boxes){}
-    public static ModelPart mesh(){
-        var mesh=new MeshDefinition();
-        try(var r=new InputStreamReader(ArcClient.class.getResourceAsStream("/assets/mindcontroldog/arc_suit.json"),StandardCharsets.UTF_8)){
-            for(Part part:new Gson().fromJson(r,Part[].class)){
-                var cuboids=CubeListBuilder.create();
-                for(float[] b:part.boxes)
-                    cuboids.texOffs((int)b[0],(int)b[1]).addBox(b[2]-b[5]/2-part.x,part.y-b[3]-b[6],-b[4]-b[7]/2,b[5],b[6],b[7]);
-                var bone=mesh.getRoot().addOrReplaceChild(part.name,cuboids,PartPose.offset(part.x,24-part.y,0));
-                if(part.name.equals("head"))bone.addOrReplaceChild("hat",CubeListBuilder.create(),PartPose.ZERO);
-            }
-        }catch(IOException e){throw new UncheckedIOException(e);}
-        return LayerDefinition.create(mesh,512,512).bakeRoot();
-    }
+    public static ModelPart mesh(){return new ArcGeometry().root;}
     static final class Armor extends HumanoidModel<HumanoidRenderState> {
-        Armor(){super(mesh());}
+        private final ArcGeometry shell;
+        Armor(){this(new ArcGeometry());}
+        private Armor(ArcGeometry shell){super(shell.root);this.shell=shell;}
         @Override public void setupAnim(HumanoidRenderState s){
             super.setupAnim(s);
             int f=flags(s);
+            shell.powered=(f&3)!=Suit.OFFLINE;
             float wave=(float)Math.sin(s.ageInTicks*.14);
             boolean display=s instanceof MetalState metal && metal.exhibit;
             boolean flying=(f&Suit.FLIGHT)!=0, charge=(f&Suit.CHARGING)!=0, shoot=(f&Suit.FIRING)!=0;
@@ -151,6 +137,10 @@ public final class ArcClient implements ClientModInitializer {
                 rightArm.zRot=.29f+.06f*wave;leftArm.zRot=-rightArm.zRot;
                 rightLeg.zRot=.075f;leftLeg.zRot=-.075f;
                 head.xRot-=.15f;
+            }else if(!charge && !shoot){
+                // Keep the gauntlets clear of the hip panels in the relaxed stance.
+                if(s.rightArmPose==HumanoidModel.ArmPose.EMPTY)rightArm.zRot+=.095f;
+                if(s.leftArmPose==HumanoidModel.ArmPose.EMPTY)leftArm.zRot-=.095f;
             }
             if(charge||shoot){
                 float tilt=(float)Math.toRadians(s.xRot);
@@ -171,14 +161,14 @@ public final class ArcClient implements ClientModInitializer {
             }
             for(int i:new int[]{-1,1}){
                 var fin=root.getChild("fin"+i);
-                fin.zRot=body.zRot+i*(flying?.66f+.08f*wave:.13f);
+                fin.zRot=body.zRot+i*(flying?.55f+.06f*wave:0);
                 fin.xRot=body.xRot-(charge?.26f:0);
                 fin.y+=body.y;fin.z=body.z;
                 fin.yRot=body.yRot;
                 var flame=root.getChild("jet"+i);
                 var leg=i<0?rightLeg:leftLeg;
                 flame.visible=flying;
-                flame.xRot=leg.xRot;flame.zRot=leg.zRot;
+                flame.xRot=leg.xRot;flame.yRot=leg.yRot;flame.zRot=leg.zRot;
                 flame.y=leg.y;flame.x=leg.x;flame.z=leg.z;
                 flame.yScale=1+.037f*(float)Math.sin(s.ageInTicks*1.7+i);
             }

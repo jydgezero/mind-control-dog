@@ -1,13 +1,13 @@
 # 脑控狗 (Mind Control Dog) — Minecraft 26.4.1 Fabric Mod
 
 > **作者 (Authors)**：**ZER0.**（[@jydgezero](https://github.com/jydgezero)）& **Wldmts1**（[@Wldmts1](https://github.com/Wldmts1)）  
-> **最新版本**：[`v2.0.97+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.97%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
+> **最新版本**：[`v2.0.98+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.98%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
 
 为 Minecraft **26.4.1 (Fabric)** 打造的模组，所有内容均收纳在创造模式物品栏的独立分类 **“脑控狗”** 中，方便一键查找与测试。
 
 ## 一键下载
 
-- **[下载最新版 mind-control-dog-2.0.97+26.4.1.jar](./releases/mind-control-dog-2.0.97%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
+- **[下载最新版 mind-control-dog-2.0.98+26.4.1.jar](./releases/mind-control-dog-2.0.98%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
 
 ## 模组内容
 
@@ -75,6 +75,7 @@
 
 ### 14. 贾维斯、钢建军与海底基地
 
+- 玩家、钢建军和基地展台共用深红分层战甲模型。战甲供能时，金色面甲的双眼、倒三角胸核和掌心发射器会发光，进入豆包模式后熄灭。
 - 右键 **贾维斯** 穿脱动力战甲，双击跳跃飞行。战甲提供 30 点护甲、12 点韧性、抗性提升 I 和力量 I，普通装备留在原槽位。
 - 默认轻按 **R** 发射 10 点伤害的掌炮，冷却 2 秒。按住 3 秒释放 40 点伤害的爆炸激光炮，过热 10 秒。追踪导弹每 5 秒自动寻找敌人，造成 8 点伤害。
 - 普通版有 20% 的启动故障概率，连续穿戴超过 60 秒也会切换到豆包模式。此时战甲停机，继续尝试开炮会使生命值降至最多 1 颗心并获得虚弱 III。再次右键卸甲可解除虚弱。
@@ -84,7 +85,7 @@
 
 ## 安装与构建
 - **环境要求**：Minecraft `26.4.1`、Fabric Loader `>=0.20.1`、Fabric API `0.170.1+26.4.1`、Java `25`。
-- 将 [`releases/mind-control-dog-2.0.97+26.4.1.jar`](./releases/mind-control-dog-2.0.97%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
+- 将 [`releases/mind-control-dog-2.0.98+26.4.1.jar`](./releases/mind-control-dog-2.0.98%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
 - 本地构建：
   ```bash
   ./gradlew build
