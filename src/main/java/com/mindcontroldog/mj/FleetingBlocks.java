@@ -34,12 +34,16 @@ public final class FleetingBlocks extends SavedData {
         var data = get(level);
         var block = snow ? Blocks.POWDER_SNOW : Blocks.COBWEB;
         var state = level.getBlockState(pos);
-        // Refresh only overlapping webs that we placed. Never claim a pre-existing block.
+        // Only place in air. If an overlapping temporary web we already placed is hit again,
+        // DO NOT extend its expiration deadline — otherwise repeated shots make webs permanent!
         if (state.isAir()) {
             if (!level.setBlockAndUpdate(pos, block.defaultBlockState())) return;
-        } else if (snow || !state.is(block) || !data.deadlines.containsKey(pos.asLong())) return;
-        data.deadlines.put(pos.asLong(), snow ? -level.getGameTime()-100 : level.getGameTime()+60);
-        data.setDirty();
+            data.deadlines.put(pos.asLong(), snow ? -level.getGameTime()-100 : level.getGameTime()+60);
+            data.setDirty();
+        } else if (!snow && state.is(block) && !data.deadlines.containsKey(pos.asLong())) {
+            // Never claim a pre-existing natural cobweb.
+            return;
+        }
     }
     public static void tick(ServerLevel level) {
         var data = get(level);

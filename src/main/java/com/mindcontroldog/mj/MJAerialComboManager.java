@@ -186,9 +186,14 @@ public final class MJAerialComboManager {
 		if (target instanceof Mob mob) {
 			mob.getNavigation().stop();
 		}
+		boolean targetWasNoGravity = target.isNoGravity();
 		target.setNoGravity(true);
 		target.setDeltaMovement(Vec3.ZERO);
 		target.resetFallDistance();
+
+		boolean playerWasNoGravity = player.isNoGravity();
+		player.setNoGravity(true);
+		player.resetFallDistance();
 
 		ActiveCombo combo = new ActiveCombo(
 			player.getUUID(),
@@ -198,7 +203,8 @@ public final class MJAerialComboManager {
 			origin,
 			facingYaw,
 			safeApex,
-			target.isNoGravity()
+			targetWasNoGravity,
+			playerWasNoGravity
 		);
 		ACTIVE_BY_PLAYER.put(player.getUUID(), combo);
 		TARGET_TO_PLAYER.put(target.getUUID(), player.getUUID());
@@ -515,11 +521,11 @@ public final class MJAerialComboManager {
 
 	private static void guidePlayerTo(ServerPlayer player, Vec3 desired) {
 		Vec3 diff = desired.subtract(player.position());
-		if (diff.lengthSqr() > 9.0D) {
+		if (diff.lengthSqr() > 4.0D) {
 			player.teleportTo(desired.x, desired.y, desired.z);
 			player.setDeltaMovement(Vec3.ZERO);
 		} else {
-			player.setDeltaMovement(diff.scale(0.82D));
+			player.setDeltaMovement(diff.scale(0.92D));
 		}
 		player.syncVelocity = true;
 		player.connection.send(new ClientboundSetEntityMotionPacket(player));
@@ -543,6 +549,7 @@ public final class MJAerialComboManager {
 	}
 
 	private static void finishPlayer(ServerLevel level, ServerPlayer player, ActiveCombo combo) {
+		player.setNoGravity(combo.playerWasNoGravity);
 		player.resetFallDistance();
 		((ServerGamePacketListenerImplAccessor) player.connection).mindcontroldog$setAboveGroundTickCount(0);
 		MJGrappleManager.applyPostComboCooldown(player, level);
@@ -617,6 +624,7 @@ public final class MJAerialComboManager {
 		final float facingYaw;
 		final float targetApex;
 		final boolean targetWasNoGravity;
+		final boolean playerWasNoGravity;
 		int phase = PHASE_GRAB;
 		int phaseTick = 0;
 		double slamCurrentY;
@@ -629,7 +637,8 @@ public final class MJAerialComboManager {
 			Vec3 origin,
 			float facingYaw,
 			float targetApex,
-			boolean targetWasNoGravity
+			boolean targetWasNoGravity,
+			boolean playerWasNoGravity
 		) {
 			this.playerUuid = playerUuid;
 			this.targetUuid = targetUuid;
@@ -639,6 +648,7 @@ public final class MJAerialComboManager {
 			this.facingYaw = facingYaw;
 			this.targetApex = targetApex;
 			this.targetWasNoGravity = targetWasNoGravity;
+			this.playerWasNoGravity = playerWasNoGravity;
 			this.slamCurrentY = origin.y + targetApex;
 		}
 	}

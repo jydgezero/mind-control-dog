@@ -91,11 +91,10 @@ public final class WebShooter extends Item {
                     // Direct hit from MJ's Dominant Hand right-click wraps target in 3s Web Bound ("蛛丝围困")
                     WebBoundHelper.apply(level, victim, com.mindcontroldog.effect.WebBoundMobEffect.RIGHT_CLICK_DURATION_TICKS);
                     level.playSound(null, victim.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 1.0f, 1.35f);
-                    level.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y, pos.z, 10, .35, .35, .35, .03);
-                    return true;
+                } else {
+                    victim.addEffect(new MobEffectInstance(MobEffects.WEAVING, 100), source);
                 }
                 BlockPos base = BlockPos.containing(victim.getX()-.5, victim.getY()+.01, victim.getZ()-.5);
-                victim.addEffect(new MobEffectInstance(MobEffects.WEAVING, 100), source);
                 for (int x=0; x<2; x++) for (int y=0; y<2; y++) for (int z=0; z<2; z++)
                     FleetingBlocks.place(level, base.offset(x,y,z), false);
                 level.playSound(null, base, SoundEvents.SPIDER_STEP, SoundSource.BLOCKS, 1.4f, .72f);
