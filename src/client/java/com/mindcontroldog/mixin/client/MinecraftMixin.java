@@ -18,6 +18,7 @@ public abstract class MinecraftMixin {
 	private void mindcontroldog$interceptMjGrappleStart(CallbackInfoReturnable<Boolean> cir) {
 		Minecraft self = (Minecraft) (Object) this;
 		if (MJClientGrapple.shouldSuppressVanillaAttack(self)) {
+			MJClientGrapple.onAttackPressed(self);
 			cir.setReturnValue(false);
 		}
 	}

@@ -4,13 +4,28 @@
 
 ---
 
-## v2.1.2+26.4.1 (2026-12-30)
+## v2.1.3+26.4.1 (2026-12-31)
 
-### 修复 MJ 的惯用手左键飞踢连招与右键蜘蛛网 Bug
+### 基于 v2.1.1 彻底重构修复 MJ 的惯用手左键飞踢连招与右键蜘蛛网 Bug（弃用 v2.1.2）
 
-- **修复左键飞踢连招无法正常进行**（`MJAerialComboManager`）：连招期间临时关闭玩家重力（`player.setNoGravity(true)`）并在结束/中断时准确恢复原重力状态，避免原版重力与地面摩擦在起跳上踢、空翻越顶、双丝猛拉及下劈砸地阶段将玩家拉回地面；修复 `targetWasNoGravity` 读取顺序错误；提升 `guidePlayerTo` 跟随响应度（速度系数 `0.92`，偏离超过 2 格时瞬移对齐）。
-- **右键命中生物时恢复生成蜘蛛网**（`WebShooter`）：移除玩家右键直击生物后的提前返回，现在会同时施加 **3 秒「蛛丝围困」** 3D 白色蛛丝茧 **并**在目标周围生成临时 `2×2×2` 蜘蛛网。
-- **修复同一区域多次右键命中导致蜘蛛网无法消失**（`FleetingBlocks`）：改为仅在空气方块新生成蜘蛛网时记录过期时间（`+60` ticks / 3 秒），不再在重叠命中时无限刷新已有临时蜘蛛网的寿命，确保每块蜘蛛网严格在 3 秒后自动清除。
+- **彻底重构左键蜘蛛侠浮空飞踢连招，解决卡顿、拉回与无法起跳问题**：
+  - **免疫蜘蛛网 95% 减速锁死**（新增 `EntityCobwebMixin` + `EntityAccessor`）：手持「MJ的惯用手」的玩家及连招中的双方实体均免疫蜘蛛网 `makeStuckInBlock` 减速，彻底避免右键生成蜘蛛网后接左键飞踢被蜘蛛网瞬间吃掉 95% 纵向起跳速度并触发服务端 `moved wrongly!` 回拉。
+  - **消除客户端/服务端位移打架与瞬移锁死**（重构 `MJAerialComboManager`、`MJClientCombo`、`MJClientGrapple`、`MJClient`、`MJGrapplePayload`、新增 `KeyboardInputMixin`）：
+    - 客户端将连招与摆荡/突进物理前移至 `ClientTickEvents.START_CLIENT_TICK`（在 `LocalPlayer.aiStep()` / `travel()` 之前执行），并通过 `KeyboardInputMixin` 在连招期间屏蔽 WASD / 跳跃 / 潜行漂移，单帧 60FPS 丝滑贴合编排轨迹。
+    - 连招网络包 `ComboSync` 新增同步权威 `currentTargetY`；服务端不再每 tick 刷 `ClientboundSetEntityMotionPacket` 与高频 `teleportTo` 抢夺控制权，同时通过 `applyPostImpulseGraceTime` 防止生存模式反作弊误拉回；连招开始/结束/断线时完整保存并恢复双方的 `noGravity` 与创造模式飞行状态（`abilities.flying`）。
+    - 修复目标双倍位移 Bug：`holdTargetAt` 置位后清零目标残余速度并通过 `ClientboundEntityPositionSyncPacket` 逐 tick 实时同步浮空/拉扯/砸地坐标；新增防卡墙朝向挑选与落地砸击前清零短暂无敌帧，确保稳定造成 **10 点伤害**、解除「蛛丝围困」并施加 **缓慢 I + 虚弱 I**。
+  - **优化左键实体突进与点按触发**（`MJSwingPhysics`、`MJGrappleHookEntity`、`MJGrappleManager`、`MinecraftMixin`）：平地左键实体突进赋予离地跃起弧线，放宽瞄准盒与近身连招判定（`ARRIVAL_DISTANCE = 3.0`），并支持近距离单击左键直接触发连招。
+- **右键直击生物恢复生成临时蜘蛛网**（`WebShooter`）：玩家右键直击生物时在施加 **3 秒「蛛丝围困」** 3D 白色蛛丝茧与 5 点伤害的同时，完整保留目标周身 `2×2×2` 临时蜘蛛网生成。
+- **彻底解决同一区域多次右键命中产生永久不消失蜘蛛网的问题**（`FleetingBlocks`、`WebShooter`）：
+  - **根除重叠续命**：`FleetingBlocks` 仅在空气方块新放置蜘蛛网时写入 60 tick（3 秒）过期时间，同一区域重复命中已存在的临时蜘蛛网绝不延长其寿命；同时在 `tick` 中自动清理失效条目并对异常超时做兜底钳制。
+  - **根除原版织网死亡残留**：彻底移除 `WebShooter` 中残留的原版 `MobEffects.WEAVING`（该原版效果会在生物死亡时额外生成 2~3 个未被 `FleetingBlocks` 记录的永久蜘蛛网），杜绝反复右键击杀生物后遗留永久蜘蛛网。
+- **单元测试**：扩充 `MJWebCombatTest` 覆盖蜘蛛网不续命策略、禁止 `MobEffects.WEAVING` 回归校验、平地实体突进起跳与陨石砸地同步追踪。
+
+---
+
+## ~~v2.1.2+26.4.1 (2026-12-30)~~（已弃用，由基于 v2.1.1 重构的 v2.1.3 取代）
+
+- 该版本仅临时修补了服务端重力，未彻底解决蜘蛛网减速、客户端/服务端位移冲突、`holdTargetAt` 双倍位移与 `WEAVING` 残留蜘蛛网等问题，已弃用并由 **v2.1.3+26.4.1** 完整取代。
 
 ---
 

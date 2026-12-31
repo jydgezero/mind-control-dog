@@ -89,10 +89,12 @@ public final class WebShooter extends Item {
                 victim.hurtServer(level, damage(level, WEB, source), 5);
                 if (source instanceof Player) {
                     // Direct hit from MJ's Dominant Hand right-click wraps target in 3s Web Bound ("蛛丝围困")
+                    // AND still spawns temporary 2x2x2 cobwebs around the target.
                     WebBoundHelper.apply(level, victim, com.mindcontroldog.effect.WebBoundMobEffect.RIGHT_CLICK_DURATION_TICKS);
                     level.playSound(null, victim.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 1.0f, 1.35f);
                 } else {
-                    victim.addEffect(new MobEffectInstance(MobEffects.WEAVING, 100), source);
+                    // Avoid MobEffects.WEAVING because vanilla WeavingMobEffect spawns permanent untracked cobwebs on mob death!
+                    victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 1), source);
                 }
                 BlockPos base = BlockPos.containing(victim.getX()-.5, victim.getY()+.01, victim.getZ()-.5);
                 for (int x=0; x<2; x++) for (int y=0; y<2; y++) for (int z=0; z<2; z++)

@@ -35,6 +35,7 @@ import static com.mindcontroldog.MindControlDogMod.id;
 
 public final class MJClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
+        MJAerialComboManager.registerClientComboEntityCheck(MJClientCombo::isEntityInCombo);
         EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, MJPack.TYPE, Renderer::new);
         EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, MJPack.HOOK, GrappleHookRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(
@@ -49,7 +50,8 @@ public final class MJClient implements ClientModInitializer {
                 MJClientCombo.onComboSync(payload)
             )
         );
-        ClientTickEvents.END_CLIENT_TICK.register(MJClientGrapple::clientTick);
+        ClientTickEvents.START_CLIENT_TICK.register(MJClientGrapple::clientPreTick);
+        ClientTickEvents.END_CLIENT_TICK.register(MJClientGrapple::clientPostTick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             MJClientGrapple.clear();
             MJClientCombo.clear(client);

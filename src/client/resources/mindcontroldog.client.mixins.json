@@ -5,6 +5,7 @@
 	"client": [
 		"AvatarRendererMixin",
 		"FirstPersonHandsAndItemsRendererMixin",
+		"KeyboardInputMixin",
 		"LivingEntityRendererMixin",
 		"MinecraftMixin",
 		"PlayerModelMixin"

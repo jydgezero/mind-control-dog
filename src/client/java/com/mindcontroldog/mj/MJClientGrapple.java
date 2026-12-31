@@ -1,5 +1,6 @@
 package com.mindcontroldog.mj;
 
+import com.mindcontroldog.mixin.EntityAccessor;
 import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -14,12 +15,14 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Client-side controller for MJ's Dominant Hand (`mj_hand`) Spider-Man web swinging, clinging, and HUD.
  * Runs smooth local pendulum + WASD pump + Space reel-in + Shift rappel + non-disconnecting block-cling
- * physics while the server manages the authoritative hook entity, fall protection, and aerial combo.
+ * physics at START_CLIENT_TICK (before LocalPlayer.aiStep/travel) so ground friction and gravity never stall
+ * entity zip approaches or block swings.
  */
 public final class MJClientGrapple {
 	private static final Map<Integer, MJGrappleHookEntity> HOOKS_BY_OWNER = new HashMap<>();
 	private static boolean clientHolding;
 	private static boolean serverActive;
+	private static boolean tappedThisTick;
 	private static int cooldownTicks;
 	private static int activeHookEntityId = -1;
 	private static double localRopeLength = 6.0D;
@@ -40,6 +43,24 @@ public final class MJClientGrapple {
 			&& mc.player != null
 			&& mc.gui.screen() == null
 			&& (isHoldingMjHand(mc.player) || MJClientCombo.isLocalPlayerInCombo());
+	}
+
+	/**
+	 * Called from {@code MinecraftMixin.startAttack} so even a single quick left-click tap
+	 * on a nearby mob sends {@code Action(true)} immediately on the same tick instead of dropping.
+	 */
+	public static void onAttackPressed(Minecraft mc) {
+		if (mc == null || mc.player == null || mc.level == null || mc.gui.screen() != null) {
+			return;
+		}
+		if (!isHoldingMjHand(mc.player) || MJClientCombo.isLocalPlayerInCombo()) {
+			return;
+		}
+		if (!clientHolding && !serverActive && cooldownTicks <= 0) {
+			clientHolding = true;
+			tappedThisTick = true;
+			ClientPlayNetworking.send(new MJGrapplePayload.Action(true));
+		}
 	}
 
 	public static boolean isPlayerGrappling(int entityId) {
@@ -71,6 +92,7 @@ public final class MJClientGrapple {
 		serverActive = active;
 		if (!active) {
 			clientHolding = false;
+			tappedThisTick = false;
 			activeHookEntityId = -1;
 			localClinging = false;
 		}
@@ -82,6 +104,7 @@ public final class MJClientGrapple {
 	public static void onComboStarted() {
 		clientHolding = false;
 		serverActive = false;
+		tappedThisTick = false;
 		activeHookEntityId = -1;
 		localClinging = false;
 	}
@@ -89,6 +112,7 @@ public final class MJClientGrapple {
 	public static void onComboEnded() {
 		clientHolding = false;
 		serverActive = false;
+		tappedThisTick = false;
 		activeHookEntityId = -1;
 		localClinging = false;
 	}
@@ -97,6 +121,7 @@ public final class MJClientGrapple {
 		HOOKS_BY_OWNER.clear();
 		clientHolding = false;
 		serverActive = false;
+		tappedThisTick = false;
 		cooldownTicks = 0;
 		activeHookEntityId = -1;
 		localRopeLength = 6.0D;
@@ -104,10 +129,7 @@ public final class MJClientGrapple {
 		localBlockAnchor = true;
 	}
 
-	public static void clientTick(Minecraft mc) {
-		if (cooldownTicks > 0) {
-			cooldownTicks--;
-		}
+	private static void refreshHooks(Minecraft mc) {
 		HOOKS_BY_OWNER.clear();
 		if (mc.level != null) {
 			for (Entity e : mc.level.entitiesForRendering()) {
@@ -119,6 +141,14 @@ public final class MJClientGrapple {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Runs at START_CLIENT_TICK BEFORE {@code LocalPlayer.aiStep()} and {@code Player.travel()}.
+	 * Drives both the Spider-Man aerial slam combo and web swinging / entity web-strike zip cleanly!
+	 */
+	public static void clientPreTick(Minecraft mc) {
+		refreshHooks(mc);
 
 		LocalPlayer player = mc.player;
 		if (player == null || mc.level == null) {
@@ -127,8 +157,8 @@ public final class MJClientGrapple {
 			return;
 		}
 
-		// Tick cinematic combo state first; while in combo, suppress new grapple inputs
-		MJClientCombo.clientTick(mc);
+		// Drive cinematic combo motion first; while in combo, suppress new grapple inputs
+		MJClientCombo.preTick(mc);
 		if (MJClientCombo.isLocalPlayerInCombo()) {
 			return;
 		}
@@ -137,10 +167,14 @@ public final class MJClientGrapple {
 		boolean attackDown = canUse && mc.options.keyAttack.isDown();
 
 		if (attackDown) {
+			tappedThisTick = false;
 			if (!clientHolding && !serverActive && cooldownTicks <= 0) {
 				clientHolding = true;
 				ClientPlayNetworking.send(new MJGrapplePayload.Action(true));
 			}
+		} else if (tappedThisTick) {
+			// Give a single-tick grace for a crisp quick left-click tap so the server packet isn't immediately cancelled
+			tappedThisTick = false;
 		} else {
 			if (clientHolding || serverActive) {
 				// Spider-Man swing release catapult when letting go mid-swing at speed!
@@ -160,7 +194,7 @@ public final class MJClientGrapple {
 			}
 		}
 
-		// Apply movie-style Spider-Man pendulum / reel / rappel / cling physics on the local player
+		// Apply movie-style Spider-Man pendulum / reel / rappel / cling / entity-zip physics BEFORE travel()!
 		MJGrappleHookEntity localHook = HOOKS_BY_OWNER.get(player.getId());
 		if (localHook != null && (clientHolding || serverActive)) {
 			if (activeHookEntityId != localHook.getId()) {
@@ -173,6 +207,17 @@ public final class MJClientGrapple {
 			activeHookEntityId = -1;
 			localClinging = false;
 		}
+	}
+
+	/**
+	 * Runs at END_CLIENT_TICK for cooldown decrement, hook cache refresh, and combo stale timeout.
+	 */
+	public static void clientPostTick(Minecraft mc) {
+		if (cooldownTicks > 0) {
+			cooldownTicks--;
+		}
+		refreshHooks(mc);
+		MJClientCombo.postTick(mc);
 	}
 
 	private static void applyLocalSwingPhysics(Minecraft mc, LocalPlayer player, MJGrappleHookEntity hook) {
@@ -211,6 +256,10 @@ public final class MJClientGrapple {
 
 		localRopeLength = step.ropeLength();
 		localClinging = step.clinging();
+		((EntityAccessor) player).mindcontroldog$setStuckSpeedMultiplier(Vec3.ZERO);
+		if ((!hook.isBlockAnchor() || step.clinging()) && step.velocity().y > 0.18D) {
+			player.setOnGround(false);
+		}
 		player.setDeltaMovement(step.velocity());
 		player.resetFallDistance();
 	}

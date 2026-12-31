@@ -76,10 +76,10 @@ public final class MJGrappleManager {
 		Vec3 entitySearchEnd = bestPos != null ? bestPos : reachEnd;
 		for (LivingEntity candidate : level.getEntitiesOfClass(
 			LivingEntity.class,
-			new AABB(eye, entitySearchEnd).inflate(0.85D),
+			new AABB(eye, entitySearchEnd).inflate(1.0D),
 			e -> e != player && e.isAlive() && !e.isSpectator() && e.isPickable()
 		)) {
-			AABB box = candidate.getBoundingBox().inflate(0.42D);
+			AABB box = candidate.getBoundingBox().inflate(0.55D);
 			Vec3 clip = box.contains(eye) ? eye : box.clip(eye, entitySearchEnd).orElse(null);
 			if (clip != null) {
 				double dSq = eye.distanceToSqr(clip);
@@ -101,7 +101,7 @@ public final class MJGrappleManager {
 		if (hookedMob != null) {
 			double distToMob = playerChest.distanceTo(bestPos);
 			if (distToMob <= MJGrappleHookEntity.ARRIVAL_DISTANCE
-				|| player.getBoundingBox().inflate(1.15D).intersects(hookedMob.getBoundingBox())) {
+				|| player.getBoundingBox().inflate(1.40D).intersects(hookedMob.getBoundingBox())) {
 				if (MJAerialComboManager.startCombo(level, player, hookedMob)) {
 					return;
 				}
@@ -207,6 +207,17 @@ public final class MJGrappleManager {
 				return hook == null || hook.isRemoved();
 			});
 		}
+	}
+
+	public static void clearPlayer(ServerPlayer player) {
+		UUID uuid = player.getUUID();
+		MJGrappleHookEntity hook = ACTIVE.remove(uuid);
+		if (hook != null && !hook.isRemoved()) {
+			hook.discard();
+		}
+		COOLDOWN_UNTIL.remove(uuid);
+		FALL_PROTECT_UNTIL.remove(uuid);
+		MJAerialComboManager.clearPlayer(player);
 	}
 
 	public static void clearPlayer(UUID uuid) {

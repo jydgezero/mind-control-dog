@@ -64,6 +64,7 @@ public final class MJGrapplePayload {
 		double originX,
 		double originY,
 		double originZ,
+		double currentTargetY,
 		float facingYaw,
 		float targetApex
 	) implements CustomPacketPayload {
@@ -80,6 +81,7 @@ public final class MJGrapplePayload {
 					buf.writeDouble(msg.originX);
 					buf.writeDouble(msg.originY);
 					buf.writeDouble(msg.originZ);
+					buf.writeDouble(msg.currentTargetY);
 					buf.writeFloat(msg.facingYaw);
 					buf.writeFloat(msg.targetApex);
 				},
@@ -88,6 +90,7 @@ public final class MJGrapplePayload {
 					buf.readVarInt(),
 					buf.readVarInt(),
 					buf.readVarInt(),
+					buf.readDouble(),
 					buf.readDouble(),
 					buf.readDouble(),
 					buf.readDouble(),

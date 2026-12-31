@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class MJGrappleHookEntity extends Entity {
 	/** Proximity threshold (blocks) for triggering the Spider-Man aerial combo on a hooked living entity. */
-	public static final double ARRIVAL_DISTANCE = 2.65D;
+	public static final double ARRIVAL_DISTANCE = 3.0D;
 
 	private static final EntityDataAccessor<Integer> DATA_OWNER_ID =
 		SynchedEntityData.defineId(MJGrappleHookEntity.class, EntityDataSerializers.INT);
@@ -105,8 +105,9 @@ public final class MJGrappleHookEntity extends Entity {
 			return;
 		}
 
-		// Protect swinging/clinging players from fall damage & false multiplayer floating kicks
+		// Protect swinging/clinging/zipping players from fall damage, false floating kicks, and moved-wrongly checks
 		owner.resetFallDistance();
+		owner.applyPostImpulseGraceTime(10);
 		((ServerGamePacketListenerImplAccessor) owner.connection).mindcontroldog$setAboveGroundTickCount(0);
 
 		LivingEntity livingTarget = null;
@@ -128,7 +129,7 @@ public final class MJGrappleHookEntity extends Entity {
 		// Entity anchor: approaching the living target launches the Spider-Man Aerial Slam Combo!
 		if (livingTarget != null) {
 			boolean closeEnough = dist <= ARRIVAL_DISTANCE
-				|| owner.getBoundingBox().inflate(1.15D).intersects(livingTarget.getBoundingBox());
+				|| owner.getBoundingBox().inflate(1.40D).intersects(livingTarget.getBoundingBox());
 			if (closeEnough) {
 				MJAerialComboManager.startCombo(level, owner, livingTarget);
 				return;

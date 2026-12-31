@@ -46,7 +46,7 @@ public final class MJPack implements ModInitializer {
             context.server().execute(() -> MJGrappleManager.handleAction(context.player(), payload.holding()))
         );
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-            MJGrappleManager.clearPlayer(handler.player.getUUID())
+            MJGrappleManager.clearPlayer(handler.player)
         );
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> MJGrappleManager.clearAll());
 

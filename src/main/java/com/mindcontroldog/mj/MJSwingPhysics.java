@@ -55,19 +55,27 @@ public final class MJSwingPhysics {
 		double dist = fromAnchor.length();
 
 		if (!isBlockAnchor) {
-			// Entity anchor: Spider-Man Web-Strike zip approach with slight acrobatic rising arc
+			// Entity anchor: Spider-Man Web-Strike zip approach with crisp ground-clearing leap arc
 			if (dist < 1.0E-4D) {
 				return new SwingStep(Vec3.ZERO, MIN_ROPE_LENGTH, false);
 			}
 			Vec3 toTarget = fromAnchor.scale(-1.0D / dist);
-			double speed = Math.min(ENTITY_ZIP_SPEED, Math.max(0.84D, dist * 0.34D));
-			double arcLift = (dist > 3.2D && toTarget.y > -0.35D) ? 0.14D : 0.04D;
+			double speed = Math.min(ENTITY_ZIP_SPEED, Math.max(0.92D, dist * 0.36D));
+			double arcLift = (dist > 3.2D && toTarget.y > -0.35D) ? 0.16D : 0.085D;
+			double desiredY = Math.clamp(toTarget.y * speed + arcLift, -0.95D, 1.25D);
+			if (onGround && dist > 2.2D) {
+				// Crisp Spider-Man launch off the floor so ground friction and 1-block ledges never stall approach
+				desiredY = Math.max(desiredY, 0.34D);
+			}
 			Vec3 desired = new Vec3(
 				toTarget.x * speed,
-				Math.clamp(toTarget.y * speed + arcLift, -0.95D, 1.20D),
+				desiredY,
 				toTarget.z * speed
 			);
-			Vec3 blended = currentVel.lerp(desired, 0.52D);
+			Vec3 blended = currentVel.lerp(desired, 0.65D);
+			if (onGround && dist > 2.2D) {
+				blended = new Vec3(blended.x, Math.max(blended.y, 0.30D), blended.z);
+			}
 			double nextLen = Math.max(0.8D, Math.min(ropeLength, dist) - 0.55D);
 			return new SwingStep(blended, nextLen, false);
 		}

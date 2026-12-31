@@ -1,15 +1,17 @@
 package com.mindcontroldog.mj;
 
+import com.mindcontroldog.mixin.EntityAccessor;
 import com.mindcontroldog.mixin.ServerGamePacketListenerImplAccessor;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.IntPredicate;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -47,22 +49,33 @@ public final class MJAerialComboManager {
 	public static final int PHASE_LAND_POSE = 6;
 
 	public static final int GRAB_TICKS = 6;
-	public static final int KICK_LAUNCH_TICKS = 12;
+	public static final int KICK_LAUNCH_TICKS = 13;
 	public static final int VAULT_OVER_TICKS = 8;
 	public static final int WEB_YANK_TICKS = 12;
-	public static final int MAX_SLAM_TICKS = 18;
-	public static final int LAND_POSE_TICKS = 6;
+	public static final int MAX_SLAM_TICKS = 22;
+	public static final int LAND_POSE_TICKS = 8;
 
 	public static final float SLAM_DAMAGE = 10.0F;
 	public static final int DEBUFF_DURATION_TICKS = 100; // 5 seconds of Slowness I + Weakness I
 	public static final int DEBUFF_AMPLIFIER = 0;        // Level I (0-indexed amplifier)
 	public static final double DEFAULT_TARGET_APEX = 5.4D;
 	public static final double PLAYER_OVERHEAD_OFFSET = 2.25D;
+	public static final double SLAM_DROP_STEP = 1.05D;
+	private static final double EMERGENCY_RESYNC_DIST_SQ = 36.0D; // 6.0 blocks extreme lag guard
 
 	private static final Map<UUID, ActiveCombo> ACTIVE_BY_PLAYER = new HashMap<>();
 	private static final Map<UUID, UUID> TARGET_TO_PLAYER = new HashMap<>();
+	private static IntPredicate clientComboEntityCheck = entityId -> false;
 
 	private MJAerialComboManager() {
+	}
+
+	/**
+	 * Registered by client entrypoint so common {@code EntityCobwebMixin} knows when a client-side
+	 * entity is participating in an aerial combo even on dedicated multiplayer servers.
+	 */
+	public static void registerClientComboEntityCheck(IntPredicate predicate) {
+		clientComboEntityCheck = predicate != null ? predicate : entityId -> false;
 	}
 
 	public static boolean isPlayerInCombo(UUID playerUuid) {
@@ -71,6 +84,17 @@ public final class MJAerialComboManager {
 
 	public static boolean isTargetInCombo(UUID targetUuid) {
 		return TARGET_TO_PLAYER.containsKey(targetUuid);
+	}
+
+	public static boolean isEntityInCombo(Entity entity) {
+		if (entity == null) {
+			return false;
+		}
+		if (entity.level().isClientSide()) {
+			return clientComboEntityCheck.test(entity.getId());
+		}
+		UUID uuid = entity.getUUID();
+		return ACTIVE_BY_PLAYER.containsKey(uuid) || TARGET_TO_PLAYER.containsKey(uuid);
 	}
 
 	/**
@@ -86,12 +110,12 @@ public final class MJAerialComboManager {
 		double targetHeight
 	) {
 		double rad = Math.toRadians(facingYawDeg);
-		// Forward vector facing from player toward target; back vector is opposite
+		// Forward vector faces from player toward target; back vector is opposite
 		Vec3 back = new Vec3(Math.sin(rad), 0.0D, -Math.cos(rad));
 		float t = Math.clamp(phaseProgress, 0.0F, 1.0F);
 
 		return switch (phase) {
-			case PHASE_GRAB -> origin.add(back.scale(1.30D)).add(0.0D, 0.05D, 0.0D);
+			case PHASE_GRAB -> origin.add(back.scale(1.30D)).add(0.0D, 0.08D, 0.0D);
 			case PHASE_KICK_LAUNCH -> {
 				double ease = 1.0D - Math.pow(1.0D - t, 2.4D);
 				double horiz = Mth.lerp(ease, 1.30D, 0.65D);
@@ -112,12 +136,12 @@ public final class MJAerialComboManager {
 			}
 			case PHASE_METEOR_SLAM -> {
 				// Boots locked directly above target's head/back driving straight into the floor!
-				double y = currentTargetY + Math.max(1.1D, targetHeight * 0.78D);
+				double y = currentTargetY + Math.max(1.05D, targetHeight * 0.78D);
 				yield new Vec3(origin.x + back.x * 0.25D, y, origin.z + back.z * 0.25D);
 			}
 			case PHASE_LAND_POSE -> {
 				double ease = 1.0D - Math.pow(1.0D - t, 2.0D);
-				double horiz = Mth.lerp(ease, 0.55D, 1.85D);
+				double horiz = Mth.lerp(ease, 0.55D, 1.75D);
 				double hop = Math.sin(t * Math.PI) * 0.42D;
 				yield new Vec3(origin.x + back.x * horiz, currentTargetY + hop, origin.z + back.z * horiz);
 			}
@@ -154,6 +178,14 @@ public final class MJAerialComboManager {
 			return false;
 		}
 
+		// Disembark mounts/vehicles so combo motion is never blocked
+		if (player.isPassenger()) {
+			player.stopRiding();
+		}
+		if (target.isPassenger()) {
+			target.stopRiding();
+		}
+
 		// Cleanly detach active grapple hook without triggering premature cooldown
 		MJGrappleManager.detachHookSilently(player);
 
@@ -174,26 +206,41 @@ public final class MJAerialComboManager {
 		double headroom = ceilingY - origin.y;
 		float safeApex = (float) Math.clamp(headroom - PLAYER_OVERHEAD_OFFSET - 2.0D, 1.8D, DEFAULT_TARGET_APEX);
 
-		// Compute facing yaw from player toward target
+		// Pick a wall-free facing yaw (preferring player -> target, rotating if a solid wall is right behind)
 		double dx = origin.x - player.getX();
 		double dz = origin.z - player.getZ();
-		float facingYaw = (dx * dx + dz * dz) > 1.0E-4D
+		float baseYaw = (dx * dx + dz * dz) > 1.0E-4D
 			? (float) (Math.toDegrees(Math.atan2(-dx, dz)))
 			: player.getYRot();
+		float facingYaw = pickClearFacingYaw(level, player, origin, baseYaw);
+
+		// Capture prior physics states BEFORE modifying them!
+		boolean targetWasNoGravity = target.isNoGravity();
+		boolean playerWasNoGravity = player.isNoGravity();
+		boolean playerWasFlying = player.getAbilities().flying;
 
 		// Immediately wrap target in "蛛丝围困" (Web Bound)
-		WebBoundHelper.apply(level, target, 140);
+		WebBoundHelper.apply(level, target, 160);
 		if (target instanceof Mob mob) {
 			mob.getNavigation().stop();
 		}
-		boolean targetWasNoGravity = target.isNoGravity();
 		target.setNoGravity(true);
 		target.setDeltaMovement(Vec3.ZERO);
+		target.setOnGround(false);
 		target.resetFallDistance();
+		((EntityAccessor) target).mindcontroldog$setStuckSpeedMultiplier(Vec3.ZERO);
 
-		boolean playerWasNoGravity = player.isNoGravity();
+		// Disable player gravity & Creative flight drag cleanly for the duration of the choreography
 		player.setNoGravity(true);
+		player.setOnGround(false);
 		player.resetFallDistance();
+		player.applyPostImpulseGraceTime(25);
+		((EntityAccessor) player).mindcontroldog$setStuckSpeedMultiplier(Vec3.ZERO);
+		((ServerGamePacketListenerImplAccessor) player.connection).mindcontroldog$setAboveGroundTickCount(0);
+		if (playerWasFlying) {
+			player.getAbilities().flying = false;
+			player.onUpdateAbilities();
+		}
 
 		ActiveCombo combo = new ActiveCombo(
 			player.getUUID(),
@@ -204,7 +251,8 @@ public final class MJAerialComboManager {
 			facingYaw,
 			safeApex,
 			targetWasNoGravity,
-			playerWasNoGravity
+			playerWasNoGravity,
+			playerWasFlying
 		);
 		ACTIVE_BY_PLAYER.put(player.getUUID(), combo);
 		TARGET_TO_PLAYER.put(target.getUUID(), player.getUUID());
@@ -215,6 +263,33 @@ public final class MJAerialComboManager {
 
 		broadcast(level, combo);
 		return true;
+	}
+
+	private static float pickClearFacingYaw(ServerLevel level, ServerPlayer player, Vec3 origin, float baseYaw) {
+		float[] offsets = {0.0F, 90.0F, -90.0F, 180.0F};
+		float bestYaw = baseYaw;
+		double bestClearance = -1.0D;
+		Vec3 probeStart = origin.add(0.0D, 0.95D, 0.0D);
+		for (float offset : offsets) {
+			float candidateYaw = Mth.wrapDegrees(baseYaw + offset);
+			double rad = Math.toRadians(candidateYaw);
+			Vec3 back = new Vec3(Math.sin(rad), 0.0D, -Math.cos(rad));
+			Vec3 probeEnd = probeStart.add(back.scale(2.0D));
+			BlockHitResult hit = level.clip(
+				new ClipContext(probeStart, probeEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)
+			);
+			double clearance = hit.getType() == HitResult.Type.BLOCK
+				? probeStart.distanceTo(hit.getLocation())
+				: 2.0D;
+			if (clearance >= 1.55D) {
+				return candidateYaw;
+			}
+			if (clearance > bestClearance) {
+				bestClearance = clearance;
+				bestYaw = candidateYaw;
+			}
+		}
+		return bestYaw;
 	}
 
 	public static void tick(ServerLevel level) {
@@ -230,6 +305,7 @@ public final class MJAerialComboManager {
 				cleanupTarget(level, targetEntity, combo);
 				TARGET_TO_PLAYER.remove(combo.targetUuid);
 				if (player != null) {
+					restorePlayerPhysics(player, combo);
 					broadcastEnd(level, combo, player);
 				}
 				it.remove();
@@ -255,11 +331,20 @@ public final class MJAerialComboManager {
 	}
 
 	private static boolean stepCombo(ServerLevel level, ServerPlayer player, LivingEntity target, ActiveCombo combo) {
-		// Prevent fall damage & false multiplayer floating kicks during the aerial maneuver
+		// Keep player weightless, cobweb-free, fall-safe, and exempt from vanilla moved-wrongly rubberbanding
+		player.setNoGravity(true);
 		player.resetFallDistance();
+		player.applyPostImpulseGraceTime(20);
+		((EntityAccessor) player).mindcontroldog$setStuckSpeedMultiplier(Vec3.ZERO);
 		((ServerGamePacketListenerImplAccessor) player.connection).mindcontroldog$setAboveGroundTickCount(0);
+		if (player.getAbilities().flying) {
+			player.getAbilities().flying = false;
+			player.onUpdateAbilities();
+		}
+
 		if (target != null && target.isAlive()) {
 			target.resetFallDistance();
+			((EntityAccessor) target).mindcontroldog$setStuckSpeedMultiplier(Vec3.ZERO);
 			if (target instanceof Mob mob) {
 				mob.getNavigation().stop();
 			}
@@ -268,14 +353,19 @@ public final class MJAerialComboManager {
 		switch (combo.phase) {
 			case PHASE_GRAB -> {
 				float progress = combo.phaseTick / (float) GRAB_TICKS;
-				holdTargetAt(target, combo.origin.x, combo.origin.y, combo.origin.z);
-				guidePlayerTo(player, computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_GRAB, progress, combo.origin.y, target.getBbHeight()));
+				combo.currentTargetY = combo.origin.y;
+				holdTargetAt(level, target, combo.origin.x, combo.currentTargetY, combo.origin.z, false);
+				validateServerPlayerSync(
+					player,
+					computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_GRAB, progress, combo.currentTargetY, target.getBbHeight())
+				);
 				if (combo.phaseTick % 2 == 0) {
 					emitSilkRing(level, target.getBoundingBox().getCenter(), Math.max(0.55D, target.getBbWidth() * 0.72D), 8);
 				}
 				combo.phaseTick++;
 				if (combo.phaseTick >= GRAB_TICKS) {
-					enterPhase(level, player, target, combo, PHASE_KICK_LAUNCH);
+					enterPhase(level, combo, PHASE_KICK_LAUNCH);
+					return false;
 				}
 			}
 			case PHASE_KICK_LAUNCH -> {
@@ -290,9 +380,12 @@ public final class MJAerialComboManager {
 					emitSilkRing(level, hitCenter, 1.35D, 16);
 				}
 				float progress = combo.phaseTick / (float) KICK_LAUNCH_TICKS;
-				double targetY = computeTargetY(combo.origin.y, combo.targetApex, PHASE_KICK_LAUNCH, progress);
-				holdTargetAt(target, combo.origin.x, targetY, combo.origin.z);
-				guidePlayerTo(player, computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_KICK_LAUNCH, progress, targetY, target.getBbHeight()));
+				combo.currentTargetY = computeTargetY(combo.origin.y, combo.targetApex, PHASE_KICK_LAUNCH, progress);
+				holdTargetAt(level, target, combo.origin.x, combo.currentTargetY, combo.origin.z, true);
+				validateServerPlayerSync(
+					player,
+					computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_KICK_LAUNCH, progress, combo.currentTargetY, target.getBbHeight())
+				);
 
 				// Rising silk & wind trails on both player and airborne cocooned target
 				level.sendParticles(WebShooter.THREAD, target.getX(), target.getY() + 0.5D, target.getZ(), 3, 0.25D, 0.25D, 0.25D, 0.02D);
@@ -300,7 +393,8 @@ public final class MJAerialComboManager {
 
 				combo.phaseTick++;
 				if (combo.phaseTick >= KICK_LAUNCH_TICKS) {
-					enterPhase(level, player, target, combo, PHASE_VAULT_OVER);
+					enterPhase(level, combo, PHASE_VAULT_OVER);
+					return false;
 				}
 			}
 			case PHASE_VAULT_OVER -> {
@@ -308,15 +402,19 @@ public final class MJAerialComboManager {
 					level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TRIDENT_RIPTIDE_1.value(), SoundSource.PLAYERS, 0.85F, 1.45F);
 				}
 				float progress = combo.phaseTick / (float) VAULT_OVER_TICKS;
-				double targetY = computeTargetY(combo.origin.y, combo.targetApex, PHASE_VAULT_OVER, progress);
-				holdTargetAt(target, combo.origin.x, targetY, combo.origin.z);
-				guidePlayerTo(player, computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_VAULT_OVER, progress, targetY, target.getBbHeight()));
+				combo.currentTargetY = computeTargetY(combo.origin.y, combo.targetApex, PHASE_VAULT_OVER, progress);
+				holdTargetAt(level, target, combo.origin.x, combo.currentTargetY, combo.origin.z, true);
+				validateServerPlayerSync(
+					player,
+					computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_VAULT_OVER, progress, combo.currentTargetY, target.getBbHeight())
+				);
 				if (combo.phaseTick % 2 == 0) {
 					level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 0.4D, player.getZ(), 2, 0.25D, 0.15D, 0.25D, 0.01D);
 				}
 				combo.phaseTick++;
 				if (combo.phaseTick >= VAULT_OVER_TICKS) {
-					enterPhase(level, player, target, combo, PHASE_WEB_YANK);
+					enterPhase(level, combo, PHASE_WEB_YANK);
+					return false;
 				}
 			}
 			case PHASE_WEB_YANK -> {
@@ -334,9 +432,12 @@ public final class MJAerialComboManager {
 					level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + target.getBbHeight() * 0.6D, target.getZ(), 10, 0.35D, 0.35D, 0.35D, 0.15D);
 				}
 				float progress = combo.phaseTick / (float) WEB_YANK_TICKS;
-				double targetY = computeTargetY(combo.origin.y, combo.targetApex, PHASE_WEB_YANK, progress);
-				holdTargetAt(target, combo.origin.x, targetY, combo.origin.z);
-				guidePlayerTo(player, computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_WEB_YANK, progress, targetY, target.getBbHeight()));
+				combo.currentTargetY = computeTargetY(combo.origin.y, combo.targetApex, PHASE_WEB_YANK, progress);
+				holdTargetAt(level, target, combo.origin.x, combo.currentTargetY, combo.origin.z, true);
+				validateServerPlayerSync(
+					player,
+					computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_WEB_YANK, progress, combo.currentTargetY, target.getBbHeight())
+				);
 
 				// Silk tension particles streaking between Spider-Man's hands and the cocooned target
 				Vec3 pHand = player.position().add(0.0D, 0.9D, 0.0D);
@@ -348,8 +449,8 @@ public final class MJAerialComboManager {
 
 				combo.phaseTick++;
 				if (combo.phaseTick >= WEB_YANK_TICKS) {
-					combo.slamCurrentY = targetY;
-					enterPhase(level, player, target, combo, PHASE_METEOR_SLAM);
+					enterPhase(level, combo, PHASE_METEOR_SLAM);
+					return false;
 				}
 			}
 			case PHASE_METEOR_SLAM -> {
@@ -360,9 +461,8 @@ public final class MJAerialComboManager {
 					level.sendParticles(ParticleTypes.SWEEP_ATTACK, player.getX(), player.getY() + 0.2D, player.getZ(), 2, 0.2D, 0.2D, 0.2D, 0.0D);
 				}
 
-				double dropStep = 1.45D;
-				Vec3 startProbe = new Vec3(combo.origin.x, combo.slamCurrentY + 0.25D, combo.origin.z);
-				Vec3 endProbe = new Vec3(combo.origin.x, combo.slamCurrentY - dropStep - 0.15D, combo.origin.z);
+				Vec3 startProbe = new Vec3(combo.origin.x, combo.currentTargetY + 0.25D, combo.origin.z);
+				Vec3 endProbe = new Vec3(combo.origin.x, combo.currentTargetY - SLAM_DROP_STEP - 0.15D, combo.origin.z);
 				BlockHitResult floorHit = level.clip(
 					new ClipContext(startProbe, endProbe, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target)
 				);
@@ -373,15 +473,18 @@ public final class MJAerialComboManager {
 					nextTargetY = floorHit.getLocation().y;
 					impacted = true;
 				} else {
-					nextTargetY = combo.slamCurrentY - dropStep;
+					nextTargetY = combo.currentTargetY - SLAM_DROP_STEP;
 					if (nextTargetY <= combo.origin.y + 0.05D || combo.phaseTick >= MAX_SLAM_TICKS - 1) {
 						nextTargetY = Math.min(nextTargetY, combo.origin.y);
 						impacted = true;
 					}
 				}
-				combo.slamCurrentY = nextTargetY;
-				holdTargetAt(target, combo.origin.x, nextTargetY, combo.origin.z);
-				guidePlayerTo(player, computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_METEOR_SLAM, 0.5F, nextTargetY, target.getBbHeight()));
+				combo.currentTargetY = nextTargetY;
+				holdTargetAt(level, target, combo.origin.x, nextTargetY, combo.origin.z, !impacted);
+				validateServerPlayerSync(
+					player,
+					computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_METEOR_SLAM, 0.5F, nextTargetY, target.getBbHeight())
+				);
 
 				// Spiraling meteor-dive silk & wind vortex cone
 				double spiralAngle = combo.phaseTick * 1.45D;
@@ -405,12 +508,16 @@ public final class MJAerialComboManager {
 				combo.phaseTick++;
 				if (impacted) {
 					executeGroundSlamImpact(level, player, target, combo, nextTargetY);
-					enterPhase(level, player, target, combo, PHASE_LAND_POSE);
+					enterPhase(level, combo, PHASE_LAND_POSE);
+					return false;
 				}
 			}
 			case PHASE_LAND_POSE -> {
 				float progress = combo.phaseTick / (float) LAND_POSE_TICKS;
-				guidePlayerTo(player, computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_LAND_POSE, progress, combo.slamCurrentY, 1.8D));
+				validateServerPlayerSync(
+					player,
+					computePlayerPos(combo.origin, combo.facingYaw, combo.targetApex, PHASE_LAND_POSE, progress, combo.currentTargetY, 1.8D)
+				);
 				combo.phaseTick++;
 				if (combo.phaseTick >= LAND_POSE_TICKS) {
 					return true;
@@ -421,7 +528,6 @@ public final class MJAerialComboManager {
 			}
 		}
 
-		// Periodically refresh sync to keep client phaseTick tight
 		broadcast(level, combo);
 		return false;
 	}
@@ -441,7 +547,8 @@ public final class MJAerialComboManager {
 		// 1. Cancel "蛛丝围困" (Web Bound) and shatter the 3D silk cocoon!
 		WebBoundHelper.clear(level, target, true);
 
-		// 2. Deal exact 10.0 damage attributed to the player
+		// 2. Deal exact 10.0 damage attributed to the player (clear brief i-frames so slam never fizzles)
+		target.setInvulnerableTime(0);
 		target.hurtServer(level, WebShooter.damage(level, WebShooter.PUNCH, player), SLAM_DAMAGE);
 
 		// 3. Inflict Slowness I (amplifier 0) and Weakness I (amplifier 0)
@@ -497,38 +604,46 @@ public final class MJAerialComboManager {
 		);
 	}
 
-	private static void enterPhase(
-		ServerLevel level,
-		ServerPlayer player,
-		LivingEntity target,
-		ActiveCombo combo,
-		int nextPhase
-	) {
+	private static void enterPhase(ServerLevel level, ActiveCombo combo, int nextPhase) {
 		combo.phase = nextPhase;
 		combo.phaseTick = 0;
 		broadcast(level, combo);
 	}
 
-	private static void holdTargetAt(LivingEntity target, double x, double y, double z) {
+	private static void holdTargetAt(
+		ServerLevel level,
+		LivingEntity target,
+		double x,
+		double y,
+		double z,
+		boolean airborne
+	) {
 		if (target == null || !target.isAlive()) {
 			return;
 		}
-		Vec3 current = target.position();
+		// Place cleanly with ZERO residual deltaMovement so target.tick() never double-steps!
 		target.setPos(x, y, z);
-		target.setDeltaMovement(x - current.x, y - current.y, z - current.z);
+		target.setDeltaMovement(Vec3.ZERO);
+		target.setOnGround(!airborne);
+		target.resetFallDistance();
+		((EntityAccessor) target).mindcontroldog$setStuckSpeedMultiplier(Vec3.ZERO);
 		target.syncVelocity = true;
+		if (target instanceof ServerPlayer targetSp) {
+			targetSp.connection.teleport(x, y, z, targetSp.getYRot(), targetSp.getXRot());
+		} else {
+			level.getChunkSource().sendToTrackingPlayers(target, ClientboundEntityPositionSyncPacket.of(target));
+		}
 	}
 
-	private static void guidePlayerTo(ServerPlayer player, Vec3 desired) {
-		Vec3 diff = desired.subtract(player.position());
-		if (diff.lengthSqr() > 4.0D) {
+	/**
+	 * Client drives the local player's smooth 60-FPS trajectory at START_CLIENT_TICK without server
+	 * motion-packet fights; server only intervenes with a snap if extreme lag causes >6 block drift.
+	 */
+	private static void validateServerPlayerSync(ServerPlayer player, Vec3 desired) {
+		if (player.position().distanceToSqr(desired) > EMERGENCY_RESYNC_DIST_SQ) {
 			player.teleportTo(desired.x, desired.y, desired.z);
 			player.setDeltaMovement(Vec3.ZERO);
-		} else {
-			player.setDeltaMovement(diff.scale(0.92D));
 		}
-		player.syncVelocity = true;
-		player.connection.send(new ClientboundSetEntityMotionPacket(player));
 	}
 
 	private static void emitSilkRing(ServerLevel level, Vec3 center, double radius, int count) {
@@ -548,10 +663,19 @@ public final class MJAerialComboManager {
 		}
 	}
 
-	private static void finishPlayer(ServerLevel level, ServerPlayer player, ActiveCombo combo) {
+	private static void restorePlayerPhysics(ServerPlayer player, ActiveCombo combo) {
 		player.setNoGravity(combo.playerWasNoGravity);
+		if (combo.playerWasFlying && player.getAbilities().mayfly) {
+			player.getAbilities().flying = true;
+			player.onUpdateAbilities();
+		}
 		player.resetFallDistance();
+		player.applyPostImpulseGraceTime(25);
 		((ServerGamePacketListenerImplAccessor) player.connection).mindcontroldog$setAboveGroundTickCount(0);
+	}
+
+	private static void finishPlayer(ServerLevel level, ServerPlayer player, ActiveCombo combo) {
+		restorePlayerPhysics(player, combo);
 		MJGrappleManager.applyPostComboCooldown(player, level);
 		broadcastEnd(level, combo, player);
 	}
@@ -574,6 +698,7 @@ public final class MJAerialComboManager {
 			combo.origin.x,
 			combo.origin.y,
 			combo.origin.z,
+			combo.currentTargetY,
 			combo.facingYaw,
 			combo.targetApex
 		);
@@ -593,12 +718,24 @@ public final class MJAerialComboManager {
 			combo.origin.x,
 			combo.origin.y,
 			combo.origin.z,
+			combo.currentTargetY,
 			combo.facingYaw,
 			combo.targetApex
 		);
 		for (ServerPlayer viewer : level.players()) {
 			if (viewer == owner || viewer.position().distanceToSqr(combo.origin) <= 72.0D * 72.0D) {
 				ServerPlayNetworking.send(viewer, endMsg);
+			}
+		}
+	}
+
+	public static void clearPlayer(ServerPlayer player) {
+		ActiveCombo combo = ACTIVE_BY_PLAYER.remove(player.getUUID());
+		if (combo != null) {
+			TARGET_TO_PLAYER.remove(combo.targetUuid);
+			restorePlayerPhysics(player, combo);
+			if (player.level() instanceof ServerLevel level) {
+				cleanupTarget(level, level.getEntity(combo.targetUuid), combo);
 			}
 		}
 	}
@@ -625,9 +762,10 @@ public final class MJAerialComboManager {
 		final float targetApex;
 		final boolean targetWasNoGravity;
 		final boolean playerWasNoGravity;
+		final boolean playerWasFlying;
 		int phase = PHASE_GRAB;
 		int phaseTick = 0;
-		double slamCurrentY;
+		double currentTargetY;
 
 		ActiveCombo(
 			UUID playerUuid,
@@ -638,7 +776,8 @@ public final class MJAerialComboManager {
 			float facingYaw,
 			float targetApex,
 			boolean targetWasNoGravity,
-			boolean playerWasNoGravity
+			boolean playerWasNoGravity,
+			boolean playerWasFlying
 		) {
 			this.playerUuid = playerUuid;
 			this.targetUuid = targetUuid;
@@ -649,7 +788,8 @@ public final class MJAerialComboManager {
 			this.targetApex = targetApex;
 			this.targetWasNoGravity = targetWasNoGravity;
 			this.playerWasNoGravity = playerWasNoGravity;
-			this.slamCurrentY = origin.y + targetApex;
+			this.playerWasFlying = playerWasFlying;
+			this.currentTargetY = origin.y;
 		}
 	}
 }
