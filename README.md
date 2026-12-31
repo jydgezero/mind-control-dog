@@ -1,13 +1,13 @@
 # 脑控狗 (Mind Control Dog) — Minecraft 26.4.1 Fabric Mod
 
 > **作者 (Authors)**：**ZER0.**（[@jydgezero](https://github.com/jydgezero)）& **Wldmts1**（[@Wldmts1](https://github.com/Wldmts1)）  
-> **最新版本**：[`v2.0.99+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.0.99%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
+> **最新版本**：[`v2.1.0+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.1.0%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
 
 为 Minecraft **26.4.1 (Fabric)** 打造的模组，所有内容均收纳在创造模式物品栏的独立分类 **“脑控狗”** 中，方便一键查找与测试。
 
 ## 一键下载
 
-- **[下载最新版 mind-control-dog-2.0.99+26.4.1.jar](./releases/mind-control-dog-2.0.99%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
+- **[下载最新版 mind-control-dog-2.1.0+26.4.1.jar](./releases/mind-control-dog-2.1.0%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
 
 ## 模组内容
 
@@ -85,7 +85,7 @@
 
 ## 安装与构建
 - **环境要求**：Minecraft `26.4.1`、Fabric Loader `>=0.20.1`、Fabric API `0.170.1+26.4.1`、Java `25`。
-- 将 [`releases/mind-control-dog-2.0.99+26.4.1.jar`](./releases/mind-control-dog-2.0.99%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
+- 将 [`releases/mind-control-dog-2.1.0+26.4.1.jar`](./releases/mind-control-dog-2.1.0%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
 - 本地构建：
   ```bash
   ./gradlew build

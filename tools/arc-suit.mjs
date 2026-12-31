@@ -32,14 +32,21 @@ const palette = [
     '0a202a','134653','216573','408089','7fc3ca','c0edee','101820','26303a',
     '006471','0597a0','12cfd2','43fff1','9fffee','d5fff7','f4fffe','ffffff'
 ].map(c=>[...Buffer.from(c,'hex')]);
-function tile(t,u,v,off=false) {
-    if(t>=56) return palette[off?([0,0,1,1,2,2,3,3][t-56]):t];
+// Each of the 64 palette materials occupies a 64x64 tile in a 512x512 atlas,
+// giving every standard CubeListBuilder cuboid ample UV margin with zero tile bleed.
+const TILE_SIZE = 64;
+const ATLAS_SIZE = TILE_SIZE * 8;
+function tile(t,u,v,mode='normal') {
+    if(mode==='glow') return t>=56 ? palette[t] : null;
+    if(t>=56) return palette[mode==='dark'?([0,0,1,1,2,2,3,3][t-56]):t];
     if(t<3 || t>=48)return palette[t];
-    const x=u>>2,y=v>>2;
+    const x=(u>>1)&3,y=(v>>1)&3;
     const value=1+(.038*(1-y)) + ((x+3*y+t)%5===1?.045:0);
     return palette[t].map(c=>Math.min(255,Math.round(c*value)));
 }
-for(const off of [false,true])png(off?'arc_dark':'arc',128,(x,y)=>tile((y>>4)*8+(x>>4),x%16,y%16,off));
+png('arc',ATLAS_SIZE,(x,y)=>tile((y>>6)*8+(x>>6),x&63,y&63,'normal'));
+png('arc_dark',ATLAS_SIZE,(x,y)=>tile((y>>6)*8+(x>>6),x&63,y&63,'dark'));
+png('arc_glow',ATLAS_SIZE,(x,y)=>tile((y>>6)*8+(x>>6),x&63,y&63,'glow'));
 // Both sets of first-person arm UVs, including slim sleeves.
 png('arc_liner',64,(x,y)=>{
     const left=y>=48;
@@ -55,32 +62,41 @@ png('arc_liner',64,(x,y)=>{
         if((side===0||side===2)&&u===2)m=[5,60,58,5][v-9];
         if(u===3)m=10;
     }
-    return tile(m,u*4,v);
+    return tile(m,u*2,v,'normal');
 });
 
+// Direction bitmask matching net.minecraft.core.Direction order:
+// DOWN(top in Y-down)=1, UP(bottom)=2, NORTH(front)=4, SOUTH(back)=8, WEST(right)=16, EAST(left)=32.
+const DIR_TOP=1, DIR_BOTTOM=2, DIR_FRONT=4, DIR_BACK=8, DIR_RIGHT=16, DIR_LEFT=32;
+const round3=n=>Math.round(n*1000)/1000;
 const bones=[];
 let bone;
 function part(name,x,y) {
-    bone={name,x,y,faces:[]};bones.push(bone);
+    bone={name,x,y,boxes:[]};bones.push(bone);
 }
-function quad(m,...vertices){
+function cuboid(m,mask,ox,oy,oz,w,h,d){
     if(!Number.isInteger(m)||m<0||m>63)throw Error('Unknown material '+m);
-    const points=vertices.flat().map(n=>Math.round(n*1000)/1000);
-    if(points.length!==12||!points.every(Number.isFinite))throw Error('Invalid face '+bone.name);
-    bone.faces.push([m,...points]);
+    if(!Number.isInteger(mask)||mask<=0||mask>63)throw Error('Invalid face mask '+mask);
+    if(!(w>0&&h>0&&d>0))throw Error('Non-positive box size in '+bone.name);
+    if(2*(w+d)+2>TILE_SIZE||d+h+2>TILE_SIZE)throw Error('Box exceeds tile UV margin in '+bone.name);
+    bone.boxes.push([m,mask,round3(ox),round3(oy),round3(oz),round3(w),round3(h),round3(d)]);
 }
-// Positions are in player skin pixels, measured up from the soles. Keep every
-// face on a cardinal axis so the baked model also works with flat lighting.
+// Positions are in player skin pixels, measured up from the soles.
+// Emits standard ModelPart cuboids (Y-down, -Z front) grouped by face material.
 function box(m,x,y,z,w,h,d,top=m,side=m,bottom=m,back=m){
-    const l=x-w/2,r=x+w/2,b=y,t=y+h,f=z+d/2,k=z-d/2;
-    quad(m,[l,t,f],[l,b,f],[r,b,f],[r,t,f]);
-    quad(back,[r,t,k],[r,b,k],[l,b,k],[l,t,k]);
-    quad(side,[r,t,f],[r,b,f],[r,b,k],[r,t,k]);
-    quad(side,[l,t,k],[l,b,k],[l,b,f],[l,t,f]);
-    quad(top,[l,t,k],[l,t,f],[r,t,f],[r,t,k]);
-    quad(bottom,[l,b,f],[l,b,k],[r,b,k],[r,b,f]);
+    const ox=x-w/2-bone.x;
+    const oy=bone.y-(y+h);
+    const oz=-(z+d/2);
+    const byMat=new Map();
+    const add=(mat,bit)=>byMat.set(mat,(byMat.get(mat)||0)|bit);
+    add(m,DIR_FRONT);
+    add(back,DIR_BACK);
+    add(side,DIR_RIGHT|DIR_LEFT);
+    add(top,DIR_TOP);
+    add(bottom,DIR_BOTTOM);
+    for(const [mat,mask] of byMat) cuboid(mat,mask,ox,oy,oz,w,h,d);
 }
-// Flush pixel inlays. Coalesce adjacent pixels of a row into a single face.
+// Flush pixel inlays. Coalesce adjacent pixels of a row into a single front-face cuboid.
 function panel(x,top,z,unit,colors,rows){
     for(const [i,row] of rows.entries()){
         if(row.length!==rows[0].length)throw Error('Row length: '+row);
@@ -91,7 +107,7 @@ function panel(x,top,z,unit,colors,rows){
             while(row[end]===c)end++;
             if(c!=='.'){
                 const l=x+(start-row.length/2)*unit,r=x+(end-row.length/2)*unit;
-                quad(colors[c],[l,y,z],[l,y-unit,z],[r,y-unit,z],[r,y,z]);
+                cuboid(colors[c],DIR_FRONT,l-bone.x,bone.y-y,-z,r-l,unit,0.05);
             }
             start=end;
         }
@@ -235,7 +251,8 @@ for(const s of signs){
     box(1,f,17.81,-3.02,2.34,.51,1.63);
     box(60,f,17.69,-3.02,1.56,.2,.91);
 }
-const json=bones.map(({name,x,y,faces})=>
-    '{"name":"'+name+'","x":'+x+',"y":'+y+',"faces":[\n'+faces.map(f=>JSON.stringify(f)).join(',\n')+'\n]}');
+const json=bones.map(({name,x,y,boxes})=>
+    '{"name":"'+name+'","x":'+x+',"y":'+y+',"boxes":[\n'+boxes.map(b=>JSON.stringify(b)).join(',\n')+'\n]}');
 writeFileSync(new URL('arc_suit.json',assets),'[\n'+json.join(',\n')+'\n]\n');
-console.log('Armor model:',bones.length,'bones,',bones.reduce((n,p)=>n+p.faces.length,0),'quads');
+const faceCount=bones.reduce((n,p)=>n+p.boxes.reduce((k,b)=>{let m=b[1],c=0;while(m){c+=m&1;m>>=1;}return k+c;},0),0);
+console.log('Armor model:',bones.length,'bones,',bones.reduce((n,p)=>n+p.boxes.length,0),'cuboids,',faceCount,'quads');

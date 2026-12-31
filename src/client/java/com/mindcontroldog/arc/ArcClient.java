@@ -15,13 +15,17 @@ import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.*;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.item.ItemStack;
 import static com.mindcontroldog.MindControlDogMod.id;
 
 public final class ArcClient implements ClientModInitializer {
     private static final Identifier METAL=id("textures/entity/arc.png"), DARK=id("textures/entity/arc_dark.png");
+    private static final Identifier GLOW=id("textures/entity/arc_glow.png");
     public static final Identifier HIDDEN=id("textures/entity/arc_hidden.png");
     public static final Identifier UNDER=id("textures/entity/arc_liner.png");
     private static final RenderStateDataKey<Integer> FLAGS=RenderStateDataKey.create();
@@ -89,7 +93,20 @@ public final class ArcClient implements ClientModInitializer {
         @Override public void submit(PoseStack pose,SubmitNodeCollector nodes,int light,AvatarRenderState s,float yaw,float pitch){
             int bits=flags(s);
             if(bits==0 || s.isInvisible || s.isSpectator)return;
-            nodes.submitModel(model,s,pose,texture(bits),light,LivingEntityRenderer.getOverlayCoords(s,0),s.outlineColor);
+            int overlay=LivingEntityRenderer.getOverlayCoords(s,0);
+            nodes.submitModel(model,s,pose,texture(bits),light,overlay,s.outlineColor);
+            if((bits&3)!=Suit.OFFLINE){
+                nodes.order(1).submitModel(model,s,pose,RenderTypes.entityTranslucentEmissive(GLOW),
+                    LightCoordsUtil.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,-1,null,s.outlineColor);
+            }
+        }
+    }
+    static final class GlowLayer extends RenderLayer<MetalState,Armor> {
+        GlowLayer(RenderLayerParent<MetalState,Armor> parent){super(parent);}
+        @Override public void submit(PoseStack pose,SubmitNodeCollector nodes,int light,MetalState s,float yaw,float pitch){
+            if(s.isInvisible || (s.flags&3)==Suit.OFFLINE)return;
+            nodes.order(1).submitModel(getParentModel(),s,pose,RenderTypes.entityTranslucentEmissive(GLOW),
+                LightCoordsUtil.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,-1,null,s.outlineColor);
         }
     }
     static final class MetalState extends HumanoidRenderState {
@@ -97,7 +114,10 @@ public final class ArcClient implements ClientModInitializer {
         boolean exhibit;
     }
     static final class Machine<T extends Mob> extends MobRenderer<T,MetalState,Armor> {
-        Machine(EntityRendererProvider.Context c,float radius){super(c,new Armor(),radius);}
+        Machine(EntityRendererProvider.Context c,float radius){
+            super(c,new Armor(),radius);
+            addLayer(new GlowLayer(this));
+        }
         @Override public MetalState createRenderState(){return new MetalState();}
         @Override public Identifier getTextureLocation(MetalState s){return texture(s.flags);}
         @Override protected void scale(MetalState s,PoseStack pose){if(!s.exhibit)pose.scale(1.055f,1.055f,1.055f);}
@@ -105,21 +125,20 @@ public final class ArcClient implements ClientModInitializer {
             super.extractRenderState(e,s,partial);
             s.flags=e instanceof Commander boss?boss.flags():Suit.PRIME;
             s.exhibit=e instanceof DisplaySuit;
+            s.isCrouching=e.isCrouching();
+            s.isPassenger=e.isPassenger();
             s.mainArm=HumanoidArm.RIGHT;
             s.leftArmPose=s.rightArmPose=HumanoidModel.ArmPose.EMPTY;
             s.swingAnimation=e.getSwingAnimation(partial);
             s.speedValue=1;
         }
     }
-    public static ModelPart mesh(){return new ArcGeometry().root;}
+    public static ModelPart mesh(){return ArcGeometry.bake();}
     static final class Armor extends HumanoidModel<HumanoidRenderState> {
-        private final ArcGeometry shell;
-        Armor(){this(new ArcGeometry());}
-        private Armor(ArcGeometry shell){super(shell.root);this.shell=shell;}
+        Armor(){super(ArcGeometry.bake());}
         @Override public void setupAnim(HumanoidRenderState s){
             super.setupAnim(s);
             int f=flags(s);
-            shell.powered=(f&3)!=Suit.OFFLINE;
             float wave=(float)Math.sin(s.ageInTicks*.14);
             boolean display=s instanceof MetalState metal && metal.exhibit;
             boolean flying=(f&Suit.FLIGHT)!=0, charge=(f&Suit.CHARGING)!=0, shoot=(f&Suit.FIRING)!=0;

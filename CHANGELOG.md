@@ -4,6 +4,16 @@
 
 ---
 
+## v2.1.0+26.4.1 (2026-12-30)
+
+### 修复钢建军与贾维斯战甲模型不显示 Bug
+
+- **彻底移除非标准 `ModelPart.Cube` 匿名子类与后置 `polygons` 篡改**：重写 `ArcGeometry` 与 `tools/arc-suit.mjs`，将 `v2.0.98`～`v2.0.99` 引入的自定义多边形覆盖写法全面改为原版标准 `MeshDefinition` + `CubeListBuilder` + `LayerDefinition.create(mesh, 512, 512).bakeRoot()` 烘焙管道（10 骨骼、546 个原生 `ModelPart.Cube`、1273 个有效面），解决钢建军、海底基地战甲展台及穿戴贾维斯/高级贾维斯的玩家在实体渲染优化/光影链路（Sodium / Iris / ImmediatelyFast 等）下模型隐身不显示的问题。
+- **升级 `512×512` 标准图集与独立自发光层**：每个材质分配独立 `64×64` 瓦片以消除跨瓦片 UV 渗色，新增发光遮罩贴图 `arc_glow.png`，并在 `ArcClient` 的 `Shell` 与 `GlowLayer` 中使用标准的 `RenderTypes.entityTranslucentEmissive(...)` + `LightCoordsUtil.FULL_BRIGHT` 渲染通电眼灯、胸核、掌心、背翼与尾焰，切换豆包模式后自动熄灭。
+- **规范客户端 Mixin 配置路径**：将 `arc.client.mixins.json` 迁移至 `src/client/resources/`，符合 `splitEnvironmentSourceSets` 分源规范，并补齐 `ArcModelIntegrityTest` 单元测试。
+
+---
+
 ## v2.0.99+26.4.1 (2026-12-30)
 
 ### 方块风格战甲
