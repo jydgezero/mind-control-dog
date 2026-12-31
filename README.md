@@ -1,13 +1,13 @@
 # 脑控狗 (Mind Control Dog) — Minecraft 26.4.1 Fabric Mod
 
 > **作者 (Authors)**：**ZER0.**（[@jydgezero](https://github.com/jydgezero)）& **Wldmts1**（[@Wldmts1](https://github.com/Wldmts1)）  
-> **最新版本**：[`v2.1.0+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.1.0%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
+> **最新版本**：[`v2.1.1+26.4.1`](https://github.com/jydgezero/mind-control-dog/releases/tag/v2.1.1%2B26.4.1) · [查看完整中文更新日志 (CHANGELOG.md)](./CHANGELOG.md)
 
 为 Minecraft **26.4.1 (Fabric)** 打造的模组，所有内容均收纳在创造模式物品栏的独立分类 **“脑控狗”** 中，方便一键查找与测试。
 
 ## 一键下载
 
-- **[下载最新版 mind-control-dog-2.1.0+26.4.1.jar](./releases/mind-control-dog-2.1.0%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
+- **[下载最新版 mind-control-dog-2.1.1+26.4.1.jar](./releases/mind-control-dog-2.1.1%2B26.4.1.jar?raw=true)**（Minecraft `26.4.1` Fabric，已内嵌 MP3 解码器）
 
 ## 模组内容
 
@@ -66,7 +66,7 @@
 
 - 每座 **67 餐厅** 有 40% 的概率出现一只 MJ。玩家进店后，MJ 空闲时会帮忙吃掉四桌的咖喱。吃完后欢呼 60 秒，身边不断出现的细雪会在 5 秒后逐块消失。
 - MJ 有 100 点生命。平时对玩家中立，受击会反击。他会主动追击张宸宇、谈战、杨宇杰、熊喵喵、郭嘉宁和敌对生物。他会射出蛛网、荡丝追击，近战时每秒出 5 拳，每拳 4 点伤害。
-- 击败 MJ 可获得 **MJ的惯用手**。手持时**右键**发射蛛网弹（5 伤害、5 秒盘丝并生成持续 3 秒的 2×2×2 蛛网）；**按住左键**可发射 3D 白色蛛丝并复刻 MJ 荡丝动作持续将自己拉向抓取点，到达或松开左键后断开并进入 **1 秒冷却**。
+- 击败 MJ 可获得 **MJ的惯用手**。手持时**右键**发射蛛丝弹（直击实体造成 5 伤害并施加 **3 秒「蛛丝围困」** 3D 白色蛛丝茧，持续期间无法移动）；**按住左键**发射蛛丝以电影级蜘蛛侠单摆物理摆荡/固定（`WASD` 蹬摆加速、`Space` 收丝、`Shift` 放丝，到达黏着方块后固定悬挂且不自动断开，松开左键脱离进入 1 秒冷却）；左键蛛丝接近生物目标时自动切换第三人称演出蜘蛛侠华丽连招（蛛丝抓取围困 → 360° 空翻上踢 → 跃至目标上方双丝猛拉 → 陨石飞踢砸地，造成 **10 点伤害**、震碎并取消「蛛丝围困」、施加 **缓慢 I + 虚弱 I**）。
 - 用 `/summon mindcontroldog:mj` 召唤 MJ，用 `/give @s mindcontroldog:mj_hand` 获取手套。
 
 ### 13. 灵光AI机器人 (`mindcontroldog:lingguang_robot`)、纸条与「律师函」
@@ -85,7 +85,7 @@
 
 ## 安装与构建
 - **环境要求**：Minecraft `26.4.1`、Fabric Loader `>=0.20.1`、Fabric API `0.170.1+26.4.1`、Java `25`。
-- 将 [`releases/mind-control-dog-2.1.0+26.4.1.jar`](./releases/mind-control-dog-2.1.0%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
+- 将 [`releases/mind-control-dog-2.1.1+26.4.1.jar`](./releases/mind-control-dog-2.1.1%2B26.4.1.jar) 与对应版本 Fabric API 放入 `.minecraft/mods/` 目录即可。
 - 本地构建：
   ```bash
   ./gradlew build

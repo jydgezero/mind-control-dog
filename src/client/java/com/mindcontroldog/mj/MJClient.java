@@ -43,8 +43,17 @@ public final class MJClient implements ClientModInitializer {
                 MJClientGrapple.onServerSync(payload.active(), payload.cooldownTicks())
             )
         );
+        ClientPlayNetworking.registerGlobalReceiver(
+            MJGrapplePayload.ComboSync.TYPE,
+            (payload, context) -> context.client().execute(() ->
+                MJClientCombo.onComboSync(payload)
+            )
+        );
         ClientTickEvents.END_CLIENT_TICK.register(MJClientGrapple::clientTick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> MJClientGrapple.clear());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            MJClientGrapple.clear();
+            MJClientCombo.clear(client);
+        });
         HudElementRegistry.addLast(id("mj_grapple_hud"), MJClientGrapple::renderHud);
     }
 

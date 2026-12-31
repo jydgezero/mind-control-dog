@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -19,14 +20,16 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server-side controller for MJ's Dominant Hand (`mj_hand`) left-click spider-silk grapple:
- * - Hold left-click to shoot silk up to 48 blocks and pull yourself continuously until reaching the point.
- * - Release left-click (or arrive at the anchor) to sever the silk and start a 1-second (20-tick) cooldown.
+ * Server-side controller for MJ's Dominant Hand (`mj_hand`) left-click spider-silk tether:
+ * - Block latch: anchors the player to the block with Spider-Man pendulum swing physics and block clinging
+ *   (never auto-disconnects when reaching the block; stays attached until left-click is released).
+ * - Entity latch: zips toward the living target and triggers the cinematic 3rd-person Spider-Man
+ *   Aerial Slam Combo ({@link MJAerialComboManager}) when approaching the target.
  */
 public final class MJGrappleManager {
 	public static final int COOLDOWN_TICKS = 20; // exact 1-second cooldown after disconnecting silk
 	public static final double MAX_RANGE = 48.0D;
-	private static final int FALL_PROTECT_TICKS = 35;
+	private static final int FALL_PROTECT_TICKS = 45;
 
 	private static final Map<UUID, MJGrappleHookEntity> ACTIVE = new HashMap<>();
 	private static final Map<UUID, Long> COOLDOWN_UNTIL = new HashMap<>();
@@ -37,6 +40,9 @@ public final class MJGrappleManager {
 
 	public static void handleAction(ServerPlayer player, boolean startHold) {
 		if (!(player.level() instanceof ServerLevel level)) {
+			return;
+		}
+		if (MJAerialComboManager.isPlayerInCombo(player.getUUID())) {
 			return;
 		}
 		if (!startHold) {
@@ -56,11 +62,7 @@ public final class MJGrappleManager {
 			return;
 		}
 
-		// If an old hook somehow lingers, clear it cleanly first
-		MJGrappleHookEntity existing = ACTIVE.remove(player.getUUID());
-		if (existing != null && !existing.isRemoved()) {
-			existing.discard();
-		}
+		detachHookSilently(player);
 
 		Vec3 eye = player.getEyePosition();
 		Vec3 reachEnd = eye.add(player.getLookAngle().normalize().scale(MAX_RANGE));
@@ -74,10 +76,10 @@ public final class MJGrappleManager {
 		Vec3 entitySearchEnd = bestPos != null ? bestPos : reachEnd;
 		for (LivingEntity candidate : level.getEntitiesOfClass(
 			LivingEntity.class,
-			new AABB(eye, entitySearchEnd).inflate(0.65D),
+			new AABB(eye, entitySearchEnd).inflate(0.85D),
 			e -> e != player && e.isAlive() && !e.isSpectator() && e.isPickable()
 		)) {
-			AABB box = candidate.getBoundingBox().inflate(0.25D);
+			AABB box = candidate.getBoundingBox().inflate(0.42D);
 			Vec3 clip = box.contains(eye) ? eye : box.clip(eye, entitySearchEnd).orElse(null);
 			if (clip != null) {
 				double dSq = eye.distanceToSqr(clip);
@@ -94,23 +96,66 @@ public final class MJGrappleManager {
 			return;
 		}
 
+		// If latching onto a living entity that is already within combo proximity, launch the Spider-Man combo immediately!
+		Vec3 playerChest = player.position().add(0.0D, 1.35D, 0.0D);
+		if (hookedMob != null) {
+			double distToMob = playerChest.distanceTo(bestPos);
+			if (distToMob <= MJGrappleHookEntity.ARRIVAL_DISTANCE
+				|| player.getBoundingBox().inflate(1.15D).intersects(hookedMob.getBoundingBox())) {
+				if (MJAerialComboManager.startCombo(level, player, hookedMob)) {
+					return;
+				}
+			}
+		}
+
 		MJGrappleHookEntity hook = MJPack.HOOK.create(level, EntitySpawnReason.MOB_SUMMONED);
 		if (hook == null) {
 			ServerPlayNetworking.send(player, new MJGrapplePayload.Sync(false, 0));
 			return;
 		}
 
+		double initialDist = playerChest.distanceTo(bestPos);
+		// Slightly tighten initial rope when shooting upward from ground so player lifts cleanly into a swing arc
+		double initialRope = hookedMob == null && player.onGround() && bestPos.y > playerChest.y + 1.2D
+			? Math.max(MJSwingPhysics.MIN_ROPE_LENGTH, initialDist - 0.65D)
+			: Math.max(MJSwingPhysics.MIN_ROPE_LENGTH, initialDist - 0.12D);
+
 		hook.setPos(bestPos);
-		hook.configure(player, hookedMob);
+		hook.configure(player, hookedMob, (float) initialRope);
 		level.addFreshEntity(hook);
 		ACTIVE.put(player.getUUID(), hook);
 		FALL_PROTECT_UNTIL.put(player.getUUID(), now + FALL_PROTECT_TICKS);
 
-		// Play MJ's signature silk launch sound + burst particles at anchor
+		// Give a subtle upward swing-launch kick if taking off from ground toward an overhead block
+		if (hookedMob == null && player.onGround() && bestPos.y > playerChest.y + 1.2D) {
+			Vec3 cur = player.getDeltaMovement();
+			Vec3 toward = bestPos.subtract(playerChest);
+			Vec3 horiz = new Vec3(toward.x, 0.0D, toward.z);
+			Vec3 horizDir = horiz.lengthSqr() > 1.0E-4D ? horiz.normalize().scale(0.18D) : Vec3.ZERO;
+			player.setDeltaMovement(cur.x + horizDir.x, Math.max(cur.y, 0.34D), cur.z + horizDir.z);
+			player.syncVelocity = true;
+			player.connection.send(new ClientboundSetEntityMotionPacket(player));
+		}
+
+		// Play MJ's crisp silk-launch sound + burst particles at anchor
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 0.85F, 0.68F);
 		level.playSound(null, bestPos.x, bestPos.y, bestPos.z, SoundEvents.SPIDER_STEP, SoundSource.PLAYERS, 0.9F, 1.3F);
 		level.sendParticles(ParticleTypes.CLOUD, bestPos.x, bestPos.y, bestPos.z, 6, 0.14D, 0.14D, 0.14D, 0.02D);
 		ServerPlayNetworking.send(player, new MJGrapplePayload.Sync(true, 0));
+	}
+
+	public static void detachHookSilently(ServerPlayer player) {
+		MJGrappleHookEntity existing = ACTIVE.remove(player.getUUID());
+		if (existing != null && !existing.isRemoved()) {
+			existing.discard();
+		}
+	}
+
+	public static void applyPostComboCooldown(ServerPlayer player, ServerLevel level) {
+		long now = level.getGameTime();
+		COOLDOWN_UNTIL.put(player.getUUID(), now + COOLDOWN_TICKS);
+		FALL_PROTECT_UNTIL.put(player.getUUID(), now + FALL_PROTECT_TICKS);
+		ServerPlayNetworking.send(player, new MJGrapplePayload.Sync(false, COOLDOWN_TICKS));
 	}
 
 	public static void finishGrapple(ServerPlayer player, boolean arrived) {
@@ -125,15 +170,6 @@ public final class MJGrappleManager {
 			long now = level.getGameTime();
 			COOLDOWN_UNTIL.put(player.getUUID(), now + COOLDOWN_TICKS);
 			FALL_PROTECT_UNTIL.put(player.getUUID(), now + FALL_PROTECT_TICKS);
-			if (arrived) {
-				// Gentle landing damp at grapple anchor (mirrors MJ.release())
-				player.setDeltaMovement(player.getDeltaMovement().multiply(0.22D, 0.30D, 0.22D));
-			} else {
-				// Slight release damp while preserving smooth swing carry
-				player.setDeltaMovement(player.getDeltaMovement().multiply(0.68D, 0.72D, 0.68D));
-			}
-			player.syncVelocity = true;
-			player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
 			player.resetFallDistance();
 			level.playSound(
 				null,
@@ -180,6 +216,7 @@ public final class MJGrappleManager {
 		}
 		COOLDOWN_UNTIL.remove(uuid);
 		FALL_PROTECT_UNTIL.remove(uuid);
+		MJAerialComboManager.clearPlayer(uuid);
 	}
 
 	public static void clearAll() {
@@ -191,5 +228,6 @@ public final class MJGrappleManager {
 		ACTIVE.clear();
 		COOLDOWN_UNTIL.clear();
 		FALL_PROTECT_UNTIL.clear();
+		MJAerialComboManager.clearAll();
 	}
 }

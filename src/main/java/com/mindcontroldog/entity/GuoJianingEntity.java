@@ -55,10 +55,11 @@ import org.jetbrains.annotations.Nullable;
  *   - If Tan Zhan is within 30 blocks at night while GJN is watching, Tan Zhan mind-controls the PC to black screen
  *     and leaves: GJN fails to gain tonight's bonus, loses 0.1 studyEfficiency, turns RED, broadcasts angry chat and
  *     status warning, and stays in bad state until night passes.
- *   - When studyProgress >= 3.1: stops progress/efficiency calculation, broadcasts bold red "郭嘉宁高考成功通过",
- *     enters Gaokao Passed state (5x max HP & 5x attack damage = 100 HP / 25 ATK, emits heart particles).
- *   - When 3 game days pass after spawning and studyProgress < 3.0: broadcasts bold blue "郭嘉宁高考失利",
- *     enters Sad state (turns BLUE, permanent Weakness II).
+ *   - When studyProgress >= 3.1 OR 3 in-game days pass without being mind-controlled by Tan Zhan: stops progress/efficiency
+ *     calculation, broadcasts bold red "郭嘉宁高考成功通过", enters Gaokao Passed state (5x max HP & 5x attack damage = 100 HP / 25 ATK,
+ *     emits heart particles).
+ *   - When 3 game days pass after spawning (having been mind-controlled by Tan Zhan) and studyProgress < 3.0: broadcasts bold blue
+ *     "郭嘉宁高考失利", enters Sad state (turns BLUE, permanent Weakness II).
  * - Drops 1 Gaokao Exam Paper ("高考试卷", suffix "高考加油") upon death.
  */
 public class GuoJianingEntity extends PathfinderMob {
@@ -110,6 +111,8 @@ public class GuoJianingEntity extends PathfinderMob {
 	private long lastClockTime = -1L;
 	private long elapsedClockTicks = 0L;
 	private int completedNights = 0;
+	private long ticksWithoutMindControl = 0L;
+	private int nightsWithoutMindControl = 0;
 	private boolean wasNight = false;
 	private int stationScanCooldown = 0;
 
@@ -262,10 +265,40 @@ public class GuoJianingEntity extends PathfinderMob {
 		};
 	}
 
+	public long getTicksWithoutMindControl() {
+		return this.ticksWithoutMindControl;
+	}
+
+	public int getNightsWithoutMindControl() {
+		return this.nightsWithoutMindControl;
+	}
+
+	public static boolean hasThreeDaysWithoutMindControl(long ticksWithoutMindControl, int nightsWithoutMindControl) {
+		return ticksWithoutMindControl >= THREE_DAYS_TICKS || nightsWithoutMindControl >= 3;
+	}
+
+	public static int evaluateExamOutcome(
+		double studyProgress,
+		long elapsedClockTicks,
+		int completedNights,
+		long ticksWithoutMindControl,
+		int nightsWithoutMindControl
+	) {
+		if (studyProgress >= PASS_THRESHOLD - 1.0E-6D
+			|| hasThreeDaysWithoutMindControl(ticksWithoutMindControl, nightsWithoutMindControl)) {
+			return EXAM_PASSED;
+		}
+		if ((elapsedClockTicks >= THREE_DAYS_TICKS || completedNights >= 3)
+			&& studyProgress < FAIL_THRESHOLD - 1.0E-6D) {
+			return EXAM_FAILED;
+		}
+		return EXAM_PREPARING;
+	}
+
 	/**
 	 * Called by Tan Zhan when within 30 blocks at night while Guo Jianing is watching the yellow screen.
 	 * Blacks out the monitor, deducts 0.1 study efficiency (revoking tonight's bonus if already applied),
-	 * turns GJN red, and broadcasts the required angry chat + warning messages until night passes.
+	 * resets the 3-day no-mind-control timer, turns GJN red, and broadcasts the required angry chat + warning messages.
 	 */
 	public boolean onSabotagedByTanZhan(ServerLevel level, TanZhanEntity tanZhan) {
 		if (!this.isAlive() || this.examState != EXAM_PREPARING || this.sabotagedTonight) {
@@ -280,6 +313,8 @@ public class GuoJianingEntity extends PathfinderMob {
 		}
 		this.studyEfficiency = Math.max(MIN_EFFICIENCY, round3(this.studyEfficiency - 0.1D));
 		this.sabotagedTonight = true;
+		this.ticksWithoutMindControl = 0L;
+		this.nightsWithoutMindControl = 0;
 		this.activityState = ACTIVITY_SABOTAGED;
 		this.setSittingAtDesk(false);
 		this.syncVisualState();
@@ -510,6 +545,7 @@ public class GuoJianingEntity extends PathfinderMob {
 			long delta = clockTime - this.lastClockTime;
 			if (delta > 0L && delta <= 240000L) {
 				this.elapsedClockTicks += delta;
+				this.ticksWithoutMindControl += delta;
 			}
 			this.lastClockTime = clockTime;
 
@@ -523,6 +559,9 @@ public class GuoJianingEntity extends PathfinderMob {
 				this.nightEfficiencyGranted = false;
 				if (this.sabotagedTonight) {
 					this.sabotagedTonight = false;
+					this.nightsWithoutMindControl = 0;
+				} else {
+					this.nightsWithoutMindControl++;
 				}
 				if (this.monitorPos != null && level.getBlockState(this.monitorPos).getBlock() instanceof PcMonitorBlock) {
 					PcMonitorBlock.setScreenMode(level, this.monitorPos, PcMonitorBlock.ScreenMode.DESKTOP);
@@ -533,16 +572,25 @@ public class GuoJianingEntity extends PathfinderMob {
 				this.nightWatchTicks = 0;
 				this.nightEfficiencyGranted = false;
 				this.sabotagedTonight = false;
+			} else if (delta >= 24000L && this.sabotagedTonight) {
+				// Skipped across at least one full day/night cycle via /time add.
+				this.sabotagedTonight = false;
 			}
 		}
 
-		// Check pass / fail thresholds.
-		if (this.studyProgress >= PASS_THRESHOLD - 1.0E-6D) {
+		// Check pass / fail thresholds (3 days without Tan Zhan mind control passes directly).
+		int outcome = evaluateExamOutcome(
+			this.studyProgress,
+			this.elapsedClockTicks,
+			this.completedNights,
+			this.ticksWithoutMindControl,
+			this.nightsWithoutMindControl
+		);
+		if (outcome == EXAM_PASSED) {
 			triggerGaokaoPassed(level);
 			return;
 		}
-		if ((this.elapsedClockTicks >= THREE_DAYS_TICKS || this.completedNights >= 3)
-			&& this.studyProgress < FAIL_THRESHOLD - 1.0E-6D) {
+		if (outcome == EXAM_FAILED) {
 			triggerGaokaoFailed(level);
 			return;
 		}
@@ -679,6 +727,8 @@ public class GuoJianingEntity extends PathfinderMob {
 		output.putLong("LastClockTime", this.lastClockTime);
 		output.putLong("ElapsedClockTicks", this.elapsedClockTicks);
 		output.putInt("CompletedNights", this.completedNights);
+		output.putLong("TicksWithoutMindControl", this.ticksWithoutMindControl);
+		output.putInt("NightsWithoutMindControl", this.nightsWithoutMindControl);
 		output.putBoolean("WasNight", this.wasNight);
 		output.storeNullable("ChairPos", BlockPos.CODEC, this.chairPos);
 		output.storeNullable("DeskPos", BlockPos.CODEC, this.deskPos);
@@ -702,6 +752,14 @@ public class GuoJianingEntity extends PathfinderMob {
 		this.lastClockTime = input.getLongOr("LastClockTime", -1L);
 		this.elapsedClockTicks = Math.max(0L, input.getLongOr("ElapsedClockTicks", 0L));
 		this.completedNights = Math.max(0, input.getIntOr("CompletedNights", 0));
+		this.ticksWithoutMindControl = Math.max(
+			0L,
+			input.getLongOr("TicksWithoutMindControl", this.sabotagedTonight ? 0L : this.elapsedClockTicks)
+		);
+		this.nightsWithoutMindControl = Math.max(
+			0,
+			input.getIntOr("NightsWithoutMindControl", this.sabotagedTonight ? 0 : this.completedNights)
+		);
 		this.wasNight = input.getBooleanOr("WasNight", false);
 		this.chairPos = input.read("ChairPos", BlockPos.CODEC).orElse(null);
 		this.deskPos = input.read("DeskPos", BlockPos.CODEC).orElse(null);

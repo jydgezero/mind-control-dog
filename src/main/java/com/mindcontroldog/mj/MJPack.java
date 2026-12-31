@@ -38,8 +38,10 @@ public final class MJPack implements ModInitializer {
         SoundEvent.createVariableRangeEvent(id("mj_kungfu")));
 
     @Override public void onInitialize() {
+        WebBoundHelper.init();
         PayloadTypeRegistry.serverboundPlay().register(MJGrapplePayload.Action.TYPE, MJGrapplePayload.Action.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MJGrapplePayload.Sync.TYPE, MJGrapplePayload.Sync.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MJGrapplePayload.ComboSync.TYPE, MJGrapplePayload.ComboSync.STREAM_CODEC);
         ServerPlayNetworking.registerGlobalReceiver(MJGrapplePayload.Action.TYPE, (payload, context) ->
             context.server().execute(() -> MJGrappleManager.handleAction(context.player(), payload.holding()))
         );
@@ -59,7 +61,9 @@ public final class MJPack implements ModInitializer {
             MJMeals.spawn(level);
             WebShooter.tick(level);
             FleetingBlocks.tick(level);
+            WebBoundHelper.tick(level);
             MJGrappleManager.tick(level);
+            MJAerialComboManager.tick(level);
         });
     }
 }

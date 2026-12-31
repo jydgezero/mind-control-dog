@@ -4,6 +4,7 @@ import com.mindcontroldog.MindControlDogMod;
 import com.mindcontroldog.effect.EdgingMobEffect;
 import com.mindcontroldog.effect.EnduranceMobEffect;
 import com.mindcontroldog.effect.SatisfiedMobEffect;
+import com.mindcontroldog.effect.WebBoundMobEffect;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -26,6 +27,12 @@ public final class ModEffects {
 		BuiltInRegistries.MOB_EFFECT,
 		MindControlDogMod.id("satisfied"),
 		new SatisfiedMobEffect()
+	);
+
+	public static final Holder<MobEffect> WEB_BOUND = Registry.registerForHolder(
+		BuiltInRegistries.MOB_EFFECT,
+		MindControlDogMod.id("web_bound"),
+		new WebBoundMobEffect()
 	);
 
 	private ModEffects() {

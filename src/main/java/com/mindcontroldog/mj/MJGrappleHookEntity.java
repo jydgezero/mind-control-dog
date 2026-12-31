@@ -1,5 +1,6 @@
 package com.mindcontroldog.mj;
 
+import com.mindcontroldog.mixin.ServerGamePacketListenerImplAccessor;
 import java.util.UUID;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -17,15 +18,24 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Anchored spider-silk grapple point spawned when a player holds left-click with MJ's Dominant Hand
- * (`mj_hand`). Continuously pulls the player toward the latched block/entity until arrival or release.
+ * Anchored spider-silk tether entity spawned when a player holds left-click with MJ's Dominant Hand (`mj_hand`):
+ * - Block anchor: fixes the player to the latched block with movie-style Spider-Man pendulum physics,
+ *   Space reel-in, Shift rappel, and clinging. NEVER auto-disconnects when the player reaches the block!
+ * - Living entity anchor: zips toward the target and automatically launches the 3rd-person Spider-Man
+ *   Aerial Slam Combo ({@link MJAerialComboManager}) upon approaching within {@link #ARRIVAL_DISTANCE}.
  */
 public final class MJGrappleHookEntity extends Entity {
-	public static final double ARRIVAL_DISTANCE = 2.15D;
-	private static final int MAX_LIFETIME_TICKS = 20 * 12; // safety cap (12 seconds)
+	/** Proximity threshold (blocks) for triggering the Spider-Man aerial combo on a hooked living entity. */
+	public static final double ARRIVAL_DISTANCE = 2.65D;
 
 	private static final EntityDataAccessor<Integer> DATA_OWNER_ID =
 		SynchedEntityData.defineId(MJGrappleHookEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Integer> DATA_HOOKED_ENTITY_ID =
+		SynchedEntityData.defineId(MJGrappleHookEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Float> DATA_ROPE_LENGTH =
+		SynchedEntityData.defineId(MJGrappleHookEntity.class, EntityDataSerializers.FLOAT);
+	private static final EntityDataAccessor<Boolean> DATA_IS_BLOCK_ANCHOR =
+		SynchedEntityData.defineId(MJGrappleHookEntity.class, EntityDataSerializers.BOOLEAN);
 
 	@Nullable
 	private UUID ownerUuid;
@@ -41,16 +51,34 @@ public final class MJGrappleHookEntity extends Entity {
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		builder.define(DATA_OWNER_ID, -1);
+		builder.define(DATA_HOOKED_ENTITY_ID, -1);
+		builder.define(DATA_ROPE_LENGTH, 6.0F);
+		builder.define(DATA_IS_BLOCK_ANCHOR, true);
 	}
 
 	public int getOwnerEntityId() {
 		return this.entityData.get(DATA_OWNER_ID);
 	}
 
-	public void configure(ServerPlayer owner, @Nullable LivingEntity hookedEntity) {
+	public int getHookedEntityId() {
+		return this.entityData.get(DATA_HOOKED_ENTITY_ID);
+	}
+
+	public float getRopeLength() {
+		return this.entityData.get(DATA_ROPE_LENGTH);
+	}
+
+	public boolean isBlockAnchor() {
+		return this.entityData.get(DATA_IS_BLOCK_ANCHOR);
+	}
+
+	public void configure(ServerPlayer owner, @Nullable LivingEntity hookedEntity, float initialRopeLength) {
 		this.ownerUuid = owner.getUUID();
 		this.hookedEntityUuid = hookedEntity != null ? hookedEntity.getUUID() : null;
 		this.entityData.set(DATA_OWNER_ID, owner.getId());
+		this.entityData.set(DATA_HOOKED_ENTITY_ID, hookedEntity != null ? hookedEntity.getId() : -1);
+		this.entityData.set(DATA_ROPE_LENGTH, Math.max((float) MJSwingPhysics.MIN_ROPE_LENGTH, initialRopeLength));
+		this.entityData.set(DATA_IS_BLOCK_ANCHOR, hookedEntity == null);
 	}
 
 	@Override
@@ -61,15 +89,15 @@ public final class MJGrappleHookEntity extends Entity {
 		}
 		ServerLevel level = (ServerLevel) this.level();
 		this.ageTicks++;
-		if (this.ageTicks > MAX_LIFETIME_TICKS || this.ownerUuid == null) {
+		if (this.ownerUuid == null) {
 			this.discard();
 			return;
 		}
 
 		ServerPlayer owner = level.getServer().getPlayerList().getPlayer(this.ownerUuid);
 		if (owner == null || !owner.isAlive() || owner.level() != level || owner.isSpectator()
-			|| !owner.getMainHandItem().is(MJPack.HAND)) {
-			if (owner != null) {
+			|| !owner.getMainHandItem().is(MJPack.HAND) || MJAerialComboManager.isPlayerInCombo(this.ownerUuid)) {
+			if (owner != null && !MJAerialComboManager.isPlayerInCombo(this.ownerUuid)) {
 				MJGrappleManager.finishGrapple(owner, false);
 			} else {
 				this.discard();
@@ -77,48 +105,42 @@ public final class MJGrappleHookEntity extends Entity {
 			return;
 		}
 
+		// Protect swinging/clinging players from fall damage & false multiplayer floating kicks
+		owner.resetFallDistance();
+		((ServerGamePacketListenerImplAccessor) owner.connection).mindcontroldog$setAboveGroundTickCount(0);
+
+		LivingEntity livingTarget = null;
 		if (this.hookedEntityUuid != null) {
 			Entity target = level.getEntity(this.hookedEntityUuid);
-			if (target instanceof LivingEntity living && living.isAlive()) {
+			if (target instanceof LivingEntity living && living.isAlive() && !living.isSpectator()) {
+				livingTarget = living;
 				this.setPos(living.getBoundingBox().getCenter());
 			} else {
-				this.hookedEntityUuid = null;
+				MJGrappleManager.finishGrapple(owner, false);
+				return;
 			}
 		}
 
 		Vec3 anchor = this.position();
-		Vec3 playerEye = owner.getEyePosition();
-		Vec3 toAnchor = anchor.subtract(playerEye);
-		double dist = toAnchor.length();
+		Vec3 playerChest = owner.position().add(0.0D, 1.35D, 0.0D);
+		double dist = anchor.distanceTo(playerChest);
 
-		// Arrived at the grapple anchor point -> stop pulling, keep player safely there, start 1s CD
-		if (dist <= ARRIVAL_DISTANCE || owner.getBoundingBox().inflate(0.75D).contains(anchor)) {
-			MJGrappleManager.finishGrapple(owner, true);
-			return;
+		// Entity anchor: approaching the living target launches the Spider-Man Aerial Slam Combo!
+		if (livingTarget != null) {
+			boolean closeEnough = dist <= ARRIVAL_DISTANCE
+				|| owner.getBoundingBox().inflate(1.15D).intersects(livingTarget.getBoundingBox());
+			if (closeEnough) {
+				MJAerialComboManager.startCombo(level, owner, livingTarget);
+				return;
+			}
 		}
 
-		// Pull continuously along the silk line toward the grapple point (inspired by MJ's silk swing!)
-		Vec3 dir = toAnchor.scale(1.0D / dist);
-		double speed = Math.min(1.18D, Math.max(0.72D, dist * 0.30D));
-		double gravityComp = dir.y > -0.35D ? 0.075D : 0.02D;
-		Vec3 pullVel = new Vec3(
-			dir.x * speed,
-			Math.clamp(dir.y * speed + gravityComp, -0.95D, 1.15D),
-			dir.z * speed
-		);
-
-		// Smooth blend with existing momentum so turning & soaring feel buttery smooth
-		Vec3 blended = owner.getDeltaMovement().lerp(pullVel, 0.58D);
-		owner.setDeltaMovement(blended);
-		owner.syncVelocity = true;
-		owner.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(owner));
-		owner.resetFallDistance();
-
-		// Subtle silk shimmer particles along the taut spider thread
-		if (this.ageTicks % 2 == 0) {
+		// Block anchor: NEVER auto-disconnect upon reaching the block!
+		// Client predicts buttery-smooth Spider-Man pendulum/reel/cling physics; emit subtle silk shimmer particles.
+		if (this.ageTicks % 3 == 0) {
 			for (int i = 1; i <= 3; i++) {
-				Vec3 p = playerEye.lerp(anchor, i * 0.25D);
-				level.sendParticles(WebShooter.THREAD, p.x, p.y, p.z, 1, 0.02D, 0.02D, 0.02D, 0.0D);
+				Vec3 p = playerChest.lerp(anchor, i * 0.25D);
+				level.sendParticles(WebShooter.THREAD, p.x, p.y, p.z, 1, 0.015D, 0.015D, 0.015D, 0.0D);
 			}
 		}
 	}
@@ -130,11 +152,11 @@ public final class MJGrappleHookEntity extends Entity {
 
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
-		// Transient grapple entity; never persisted across saves
+		// Transient tether entity; never persisted across saves
 	}
 
 	@Override
 	protected void addAdditionalSaveData(ValueOutput output) {
-		// Transient grapple entity; never persisted across saves
+		// Transient tether entity; never persisted across saves
 	}
 }
