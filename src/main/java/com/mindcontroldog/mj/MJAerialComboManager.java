@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -243,6 +245,7 @@ public final class MJAerialComboManager {
 		}
 
 		ActiveCombo combo = new ActiveCombo(
+			level.dimension(),
 			player.getUUID(),
 			target.getUUID(),
 			player.getId(),
@@ -296,9 +299,15 @@ public final class MJAerialComboManager {
 		if (ACTIVE_BY_PLAYER.isEmpty()) {
 			return;
 		}
+		ResourceKey<Level> currentDim = level.dimension();
 		Iterator<Map.Entry<UUID, ActiveCombo>> it = ACTIVE_BY_PLAYER.entrySet().iterator();
 		while (it.hasNext()) {
 			ActiveCombo combo = it.next().getValue();
+			// CRITICAL: END_LEVEL_TICK fires once per dimension (Overworld, Nether, End, Overbearing)!
+			// Never process or abort a combo while ticking a different dimension!
+			if (!combo.dimension.equals(currentDim)) {
+				continue;
+			}
 			ServerPlayer player = level.getServer().getPlayerList().getPlayer(combo.playerUuid);
 			Entity targetEntity = level.getEntity(combo.targetUuid);
 			if (player == null || player.level() != level || !player.isAlive() || player.isSpectator()) {
@@ -722,10 +731,17 @@ public final class MJAerialComboManager {
 			combo.facingYaw,
 			combo.targetApex
 		);
+		boolean sentToOwner = false;
 		for (ServerPlayer viewer : level.players()) {
 			if (viewer == owner || viewer.position().distanceToSqr(combo.origin) <= 72.0D * 72.0D) {
 				ServerPlayNetworking.send(viewer, endMsg);
+				if (viewer == owner) {
+					sentToOwner = true;
+				}
 			}
+		}
+		if (!sentToOwner && owner != null) {
+			ServerPlayNetworking.send(owner, endMsg);
 		}
 	}
 
@@ -734,8 +750,11 @@ public final class MJAerialComboManager {
 		if (combo != null) {
 			TARGET_TO_PLAYER.remove(combo.targetUuid);
 			restorePlayerPhysics(player, combo);
-			if (player.level() instanceof ServerLevel level) {
-				cleanupTarget(level, level.getEntity(combo.targetUuid), combo);
+			ServerLevel originLevel = player.level().getServer() != null
+				? player.level().getServer().getLevel(combo.dimension)
+				: (player.level() instanceof ServerLevel sl ? sl : null);
+			if (originLevel != null) {
+				cleanupTarget(originLevel, originLevel.getEntity(combo.targetUuid), combo);
 			}
 		}
 	}
@@ -753,6 +772,7 @@ public final class MJAerialComboManager {
 	}
 
 	private static final class ActiveCombo {
+		final ResourceKey<Level> dimension;
 		final UUID playerUuid;
 		final UUID targetUuid;
 		final int playerId;
@@ -768,6 +788,7 @@ public final class MJAerialComboManager {
 		double currentTargetY;
 
 		ActiveCombo(
+			ResourceKey<Level> dimension,
 			UUID playerUuid,
 			UUID targetUuid,
 			int playerId,
@@ -779,6 +800,7 @@ public final class MJAerialComboManager {
 			boolean playerWasNoGravity,
 			boolean playerWasFlying
 		) {
+			this.dimension = dimension;
 			this.playerUuid = playerUuid;
 			this.targetUuid = targetUuid;
 			this.playerId = playerId;

@@ -130,4 +130,13 @@ class MJWebCombatTest {
 			"WebShooter must still place temporary 2x2x2 cobwebs on hit"
 		);
 	}
+
+	@Test
+	void aerialComboManagerFiltersByDimensionDuringEndLevelTick() throws IOException {
+		String source = Files.readString(Path.of("src/main/java/com/mindcontroldog/mj/MJAerialComboManager.java"));
+		assertTrue(
+			source.contains("if (!combo.dimension.equals(currentDim))"),
+			"MJAerialComboManager.tick(ServerLevel) must skip non-matching dimensions so Nether/End ticks never abort Overworld combos"
+		);
+	}
 }

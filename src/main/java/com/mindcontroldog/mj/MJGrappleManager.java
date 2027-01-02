@@ -73,6 +73,7 @@ public final class MJGrappleManager {
 		double bestDistSq = bestPos != null ? eye.distanceToSqr(bestPos) : (MAX_RANGE * MAX_RANGE + 1.0D);
 
 		LivingEntity hookedMob = null;
+		double hookedClipDistSq = Double.MAX_VALUE;
 		Vec3 entitySearchEnd = bestPos != null ? bestPos : reachEnd;
 		for (LivingEntity candidate : level.getEntitiesOfClass(
 			LivingEntity.class,
@@ -85,6 +86,7 @@ public final class MJGrappleManager {
 				double dSq = eye.distanceToSqr(clip);
 				if (dSq < bestDistSq) {
 					bestDistSq = dSq;
+					hookedClipDistSq = dSq;
 					bestPos = candidate.getBoundingBox().getCenter();
 					hookedMob = candidate;
 				}
@@ -96,11 +98,12 @@ public final class MJGrappleManager {
 			return;
 		}
 
-		// If latching onto a living entity that is already within combo proximity, launch the Spider-Man combo immediately!
+		// If latching onto a living entity within melee/combo proximity, launch the Spider-Man combo immediately!
 		Vec3 playerChest = player.position().add(0.0D, 1.35D, 0.0D);
 		if (hookedMob != null) {
 			double distToMob = playerChest.distanceTo(bestPos);
 			if (distToMob <= MJGrappleHookEntity.ARRIVAL_DISTANCE
+				|| hookedClipDistSq <= 3.5D * 3.5D
 				|| player.getBoundingBox().inflate(1.40D).intersects(hookedMob.getBoundingBox())) {
 				if (MJAerialComboManager.startCombo(level, player, hookedMob)) {
 					return;
